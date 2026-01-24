@@ -23,7 +23,7 @@ class Config:
     auto_reconnect: bool = True
     immediate_reconnect: bool = True
     reconnect_delay: float = 5.0
-    max_reconnect_attempts: int = 3
+    max_reconnect_attempts: int = 5
     user_agent: Optional[UserAgentConfig] = None
 
     def __post_init__(self):
