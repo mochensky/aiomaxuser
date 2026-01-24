@@ -22,3 +22,7 @@ classifiers = [
 Homepage = "https://github.com/mochensky"
 Repository = "https://github.com/mochensky/max-user-api"
 Issues = "https://github.com/mochensky/max-user-api/issues"
+
+[tool.setuptools.packages.find]
+include = ["max_user_api*"]
+exclude = ["tests*", "docs*", "examples*", "*.tests", "*.tests.*", "readme*"]
