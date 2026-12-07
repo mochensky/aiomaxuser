@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Iterable, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional
 
 from ..enums import Opcode, TypingAction
 from ..transport import Int64
@@ -47,3 +47,22 @@ class ChatsMixin:
 
     async def send_typing(self: "Client", chat_id: int, action: TypingAction = TypingAction.TEXT) -> None:
         await self._send(Opcode.TYPING, {"chatId": Int64(chat_id), "type": TypingAction(action).value})
+
+    def _chat_from_response(self: "Client", payload: Dict[str, Any]) -> Chat:
+        chat = Chat.parse(payload.get("chat"))
+        self.chats[chat.id] = chat
+        return chat
+
+    async def pin_message(self: "Client", chat_id: int, message_id: int, notify: bool = False) -> Chat:
+        payload = await self._request(
+            Opcode.UPDATE_CHAT,
+            {"chatId": Int64(chat_id), "notifyPin": notify, "pinMessageId": Int64(message_id)},
+        )
+        return self._chat_from_response(payload)
+
+    async def unpin_message(self: "Client", chat_id: int) -> Chat:
+        payload = await self._request(
+            Opcode.UPDATE_CHAT,
+            {"chatId": Int64(chat_id), "notifyPin": False, "pinMessageId": Int64(0)},
+        )
+        return self._chat_from_response(payload)

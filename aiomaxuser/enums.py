@@ -12,6 +12,7 @@ class Opcode(IntEnum):
     GET_CHATS = 48
     GET_MESSAGES = 49
     CHAT_MARK = 50
+    UPDATE_CHAT = 55
     SEARCH = 60
     SEND_MESSAGE = 64
     TYPING = 65
