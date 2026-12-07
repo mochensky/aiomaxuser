@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Iterable, List, Optional
 
-from ..enums import Opcode
+from ..enums import Opcode, TypingAction
 from ..transport import Int64
 from ..types import Chat
 
@@ -29,3 +29,21 @@ class ChatsMixin:
 
     async def close_chat(self: "Client", chat_id: int) -> None:
         await self._send(Opcode.SUBSCRIBE_CHAT, {"chatId": Int64(chat_id), "subscribe": False})
+
+    async def mark_read(self: "Client", chat_id: int, message_id: int, time: int) -> None:
+        await self._request(
+            Opcode.CHAT_MARK,
+            {"type": "READ_MESSAGE", "chatId": Int64(chat_id), "messageId": Int64(message_id), "mark": time},
+        )
+
+    async def read_chat(self: "Client", chat_id: int) -> None:
+        messages = await self.get_history(chat_id, limit=1)
+        if not messages:
+            return
+        last = messages[-1]
+        if self.me is not None and last.sender_id == self.me.id:
+            return
+        await self.mark_read(chat_id, last.id, last.time)
+
+    async def send_typing(self: "Client", chat_id: int, action: TypingAction = TypingAction.TEXT) -> None:
+        await self._send(Opcode.TYPING, {"chatId": Int64(chat_id), "type": TypingAction(action).value})
