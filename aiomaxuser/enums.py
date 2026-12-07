@@ -6,9 +6,12 @@ from enum import Enum, IntEnum
 class Opcode(IntEnum):
     PING = 1
     INIT = 6
+    UPDATE_PROFILE = 16
     AUTH = 19
     GET_CONTACTS = 32
+    UPDATE_CONTACT = 34
     GET_PRESENCE = 35
+    FIND_BY_PHONE = 46
     GET_CHATS = 48
     GET_MESSAGES = 49
     CHAT_MARK = 50
