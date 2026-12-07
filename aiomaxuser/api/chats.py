@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional
 
 from ..enums import Opcode, TypingAction
 from ..transport import Int64
-from ..types import Chat
+from ..types import Chat, ResolvedLink
 
 if TYPE_CHECKING:
     from ..client import Client
@@ -66,3 +66,19 @@ class ChatsMixin:
             {"chatId": Int64(chat_id), "notifyPin": False, "pinMessageId": Int64(0)},
         )
         return self._chat_from_response(payload)
+
+    async def _set_dont_disturb(self: "Client", chat_id: int, until: int) -> None:
+        await self._request(Opcode.UPDATE_SETTINGS, {"settings": {"chats": {str(chat_id): {"dontDisturbUntil": until}}}})
+
+    async def mute_chat(self: "Client", chat_id: int, duration: Optional[float] = None) -> None:
+        await self._set_dont_disturb(chat_id, -1 if duration is None else self.server_time + int(duration * 1000))
+
+    async def unmute_chat(self: "Client", chat_id: int) -> None:
+        await self._set_dont_disturb(chat_id, 0)
+
+    async def resolve_link(self: "Client", link: str) -> ResolvedLink:
+        payload = await self._request(Opcode.RESOLVE_LINK, {"link": link})
+        resolved = ResolvedLink.parse(payload)
+        if resolved.chat is not None:
+            self.chats.setdefault(resolved.chat.id, resolved.chat)
+        return resolved

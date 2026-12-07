@@ -8,6 +8,7 @@ class Opcode(IntEnum):
     INIT = 6
     UPDATE_PROFILE = 16
     AUTH = 19
+    UPDATE_SETTINGS = 22
     GET_CONTACTS = 32
     UPDATE_CONTACT = 34
     GET_PRESENCE = 35
@@ -36,6 +37,7 @@ class Opcode(IntEnum):
     GET_VIDEO = 83
     FILE_UPLOAD = 87
     GET_FILE = 88
+    RESOLVE_LINK = 89
     ON_MESSAGE = 128
     ON_PRESENCE = 132
     ON_ATTACH_READY = 136
