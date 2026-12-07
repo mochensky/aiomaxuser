@@ -12,7 +12,11 @@ class Opcode(IntEnum):
     GET_CHATS = 48
     GET_MESSAGES = 49
     CHAT_MARK = 50
+    DELETE_CHAT = 52
+    CLEAR_HISTORY = 54
     UPDATE_CHAT = 55
+    LEAVE_CHAT = 58
+    GET_MEMBERS = 59
     SEARCH = 60
     SEND_MESSAGE = 64
     TYPING = 65
@@ -23,6 +27,7 @@ class Opcode(IntEnum):
     SEARCH_IN_CHAT = 73
     GET_MESSAGE_STATS = 74
     SUBSCRIBE_CHAT = 75
+    UPDATE_MEMBERS = 77
     PHOTO_UPLOAD = 80
     VIDEO_UPLOAD = 82
     GET_VIDEO = 83

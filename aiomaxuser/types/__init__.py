@@ -8,6 +8,7 @@ from .attachments import (
     VideoAttachment,
 )
 from .chat import Chat
+from .member import ChatMember
 from .message import Element, Message, MessageLink, MessageViews
 from .presence import Presence
 from .reactions import ReactionUser, Reactions
@@ -18,6 +19,7 @@ __all__ = [
     "Attachment",
     "AudioAttachment",
     "Chat",
+    "ChatMember",
     "ControlAttachment",
     "Element",
     "FileAttachment",
