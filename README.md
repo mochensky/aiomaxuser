@@ -1,26 +1,58 @@
-# max-user-api
+# aiomaxuser
 
-> [!WARNING]
-> This project is currently in a very early and raw development stage.
->
-> The library is highly experimental, unstable, and may contain numerous bugs, breaking changes, and incomplete functionality. Use it at your own risk and only for testing or development purposes.
->
-> The codebase may undergo significant changes between versions. When updating the library to a new major or minor version, thoroughly review and test your existing code for compatibility issues, as APIs, internal structures, and behavior may change substantially.
->
-> Documentation is minimal, incomplete, and may not fully reflect the current state of the code.
->
-> If you encounter issues, have questions, or need assistance, please open an issue on the GitHub repository:  
-> https://github.com/mochensky/max-user-api/issues
->
-> We appreciate detailed bug reports and contributions, as they help improve the project.
+Асинхронная Python-библиотека для пользовательского API мессенджера [MAX](https://max.ru): подключается к MAX от имени вашего аккаунта, как веб-версия web.max.ru, и даёт полный доступ к сообщениям, чатам, медиа и событиям в реальном времени.
 
-Asynchronous user API unofficial library for the [MAX messenger](https://max.ru).
+## Документация:
+ - ### [Русский](https://github.com/mochensky/aiomaxuser/blob/main/README/ru/README.md)
+ - ### [English](https://github.com/mochensky/aiomaxuser/blob/main/README/en/README.md)
 
-This library provides access to the [MAX messenger](https://max.ru) functionality via WebSocket, including authentication, chat retrieval, real-time message handling, media downloads, and more.
+## Что умеет
 
-The project is not affiliated with the official [MAX messenger](https://max.ru).
+- работает на актуальном бинарном протоколе MAX и ведёт себя как браузер, версия MAX обновляется автоматически;
+- читает историю, отправляет, пересылает, редактирует, удаляет и закрепляет сообщения, отвечает на них и ставит реакции;
+- ищет по чатам, по всем сообщениям и глобально;
+- создаёт группы и каналы и управляет ими: название, аватар, участники, выход и удаление;
+- работает с контактами, блокировкой и своим профилем;
+- переводит форматирование MAX в HTML и обратно: жирный, курсив, ссылки, цитаты и другое;
+- загружает фото, видео и файлы и скачивает вложения потоково;
+- присылает события о новых, отредактированных и удалённых сообщениях и статусах в сети;
+- умеет отмечать чаты прочитанными и показывать «печатает...»;
+- режим призрака: аккаунт не отображается в сети;
+- SOCKS5-прокси, автопереподключение и полная типизация.
 
-## Documentation
+## Установка
 
-- [English](readme/en/README.md)
-- [Русский](readme/ru/README.md)
+```bash
+pip install aiomaxuser
+```
+
+## Пример
+
+```python
+import asyncio
+
+from aiomaxuser import Client, Config, Message
+
+
+async def main() -> None:
+    async with Client(Config(token="ваш_токен", device_id="ваш_device_id")) as client:
+
+        @client.on_message
+        async def echo(message: Message) -> None:
+            if message.sender_id != client.me.id:
+                await client.send_message(message.chat_id, message.html, parse_mode="html", reply_to=message.id)
+
+        await client.idle()
+
+
+asyncio.run(main())
+```
+
+Как получить токен и device ID, а также описание всех возможностей — в [документации](https://github.com/mochensky/aiomaxuser/blob/main/README/ru/README.md).
+
+> [!NOTE]
+> Это неофициальная библиотека, она не связана с разработчиками MAX.
+
+## Лицензия
+
+MIT
