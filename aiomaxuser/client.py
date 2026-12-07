@@ -12,7 +12,7 @@ from .config import Config
 from .enums import MessageStatus, Opcode
 from .errors import SessionExpiredError
 from .transport import Connection, Frame, Int64
-from .types import Chat, Message, Profile
+from .types import Chat, Message, Presence, Profile
 
 logger = logging.getLogger("aiomaxuser")
 
@@ -202,6 +202,9 @@ class Client(ChatsMixin, ContactsMixin, MessagesMixin, MediaMixin):
         payload = frame.payload if isinstance(frame.payload, dict) else {}
         if frame.opcode == Opcode.ON_MESSAGE:
             await self._handle_message(payload)
+        elif frame.opcode == Opcode.ON_PRESENCE:
+            user_id = int(payload.get("userId") or 0)
+            await self._emit("presence", Presence.parse(user_id, payload.get("presence")))
         elif frame.opcode == Opcode.ON_ATTACH_READY:
             self._handle_attach_ready(payload)
 
