@@ -25,6 +25,10 @@ class Opcode(IntEnum):
     ON_MESSAGE = 128
     ON_PRESENCE = 132
     ON_ATTACH_READY = 136
+    ADD_REACTION = 178
+    REMOVE_REACTION = 179
+    GET_REACTIONS = 180
+    GET_REACTION_USERS = 181
 
 
 class ChatType(str, Enum):

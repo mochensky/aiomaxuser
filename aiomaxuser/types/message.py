@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Optional
 from ..enums import ElementType, MessageStatus
 from ._utils import as_dict, as_int, as_list, as_optional_int, as_optional_str, as_str, to_datetime
 from .attachments import Attachment
+from .reactions import Reactions
 
 
 @dataclass
@@ -76,7 +77,7 @@ class Message:
     type: str = ""
     cid: Optional[int] = None
     link: Optional[MessageLink] = None
-    reactions: Dict[str, Any] = field(default_factory=dict, repr=False)
+    reactions: Reactions = field(default_factory=Reactions)
     raw: Dict[str, Any] = field(default_factory=dict, repr=False)
 
     @property
@@ -126,6 +127,6 @@ class Message:
             type=as_str(data.get("type")),
             cid=as_optional_int(data.get("cid")),
             link=MessageLink.parse(link, chat_id) if isinstance(link, dict) else None,
-            reactions=as_dict(data.get("reactionInfo")),
+            reactions=Reactions.parse(data.get("reactionInfo")),
             raw=data,
         )

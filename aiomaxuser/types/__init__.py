@@ -10,6 +10,7 @@ from .attachments import (
 from .chat import Chat
 from .message import Element, Message, MessageLink
 from .presence import Presence
+from .reactions import ReactionUser, Reactions
 from .user import Profile, User
 
 __all__ = [
@@ -24,6 +25,8 @@ __all__ = [
     "PhotoAttachment",
     "Presence",
     "Profile",
+    "ReactionUser",
+    "Reactions",
     "StickerAttachment",
     "User",
     "VideoAttachment",

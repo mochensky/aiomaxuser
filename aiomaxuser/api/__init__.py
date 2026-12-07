@@ -2,5 +2,6 @@ from .chats import ChatsMixin
 from .contacts import ContactsMixin
 from .media import MediaMixin
 from .messages import MessagesMixin
+from .reactions import ReactionsMixin
 
-__all__ = ["ChatsMixin", "ContactsMixin", "MediaMixin", "MessagesMixin"]
+__all__ = ["ChatsMixin", "ContactsMixin", "MediaMixin", "MessagesMixin", "ReactionsMixin"]
