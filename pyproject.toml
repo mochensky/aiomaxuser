@@ -1,28 +1,51 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "max-user-api"
-version = "0.1.0"
-description = "Asynchronous user-api lib for MAX messenger"
-license = {text = "MIT"}
-authors = [{name = "mochensky"}]
-dependencies = ["websockets==10.1"]
+name = "aiomaxuser"
+dynamic = ["version"]
+description = "Asynchronous user API library for MAX messenger"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "mochensky" }]
 requires-python = ">=3.10"
-keywords = ["max", "websockets", "async", "user-api", "api"]
+dependencies = [
+    "websockets>=15.0",
+    "msgpack>=1.0",
+    "lz4>=4.0",
+    "python-socks[asyncio]>=2.5",
+]
+keywords = ["max", "max messenger", "user api", "userbot", "websocket", "asyncio"]
 classifiers = [
-    "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: MIT License",
+    "Development Status :: 5 - Production/Stable",
+    "Framework :: AsyncIO",
+    "Intended Audience :: Developers",
     "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Communications :: Chat",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
 ]
 
 [project.urls]
-Homepage = "https://github.com/mochensky"
-Repository = "https://github.com/mochensky/max-user-api"
-Issues = "https://github.com/mochensky/max-user-api/issues"
+Homepage = "https://github.com/mochensky/aiomaxuser"
+Documentation = "https://github.com/mochensky/aiomaxuser/blob/main/README/ru/README.md"
+Repository = "https://github.com/mochensky/aiomaxuser"
+Issues = "https://github.com/mochensky/aiomaxuser/issues"
+
+[tool.setuptools.dynamic]
+version = { attr = "aiomaxuser.__version__" }
 
 [tool.setuptools.packages.find]
-include = ["max_user_api*"]
-exclude = ["tests*", "docs*", "examples*", "*.tests", "*.tests.*", "readme*"]
+include = ["aiomaxuser*"]
+
+[tool.setuptools.package-data]
+aiomaxuser = ["py.typed"]
