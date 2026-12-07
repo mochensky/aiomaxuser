@@ -7,19 +7,19 @@ import time
 from collections import defaultdict
 from typing import Any, Callable, Dict, List, Optional, TypeVar
 
-from .api import ChatsMixin, ContactsMixin
+from .api import ChatsMixin, ContactsMixin, MessagesMixin
 from .config import Config
-from .enums import Opcode
+from .enums import MessageStatus, Opcode
 from .errors import SessionExpiredError
 from .transport import Connection, Frame, Int64
-from .types import Chat, Profile
+from .types import Chat, Message, Profile
 
 logger = logging.getLogger("aiomaxuser")
 
 Handler = TypeVar("Handler", bound=Callable[..., Any])
 
 
-class Client(ChatsMixin, ContactsMixin):
+class Client(ChatsMixin, ContactsMixin, MessagesMixin):
     def __init__(self, config: Config) -> None:
         self.config = config
         self.me: Optional[Profile] = None
@@ -27,6 +27,7 @@ class Client(ChatsMixin, ContactsMixin):
         self._connection = Connection(config, self._handle_frame, self._handle_close)
         self._handlers: Dict[str, List[Callable[..., Any]]] = defaultdict(list)
         self._session_id = int(time.time() * 1000)
+        self._time_offset = 0
         self._running = False
         self._stopped = asyncio.Event()
         self._reconnect_task: Optional[asyncio.Task[None]] = None
@@ -41,6 +42,10 @@ class Client(ChatsMixin, ContactsMixin):
     @property
     def connected(self) -> bool:
         return self._connection.connected
+
+    @property
+    def server_time(self) -> int:
+        return int(time.time() * 1000) + self._time_offset
 
     async def start(self) -> None:
         if self._running:
@@ -138,6 +143,7 @@ class Client(ChatsMixin, ContactsMixin):
     async def _connect(self) -> None:
         await self._connection.connect()
         await self._request(Opcode.INIT, self._init_payload())
+        started = time.time()
         payload = await self._request(
             Opcode.AUTH,
             {
@@ -150,6 +156,9 @@ class Client(ChatsMixin, ContactsMixin):
                 "draftsSync": 0,
             },
         )
+        server_time = payload.get("time")
+        if isinstance(server_time, int):
+            self._time_offset = server_time - int((started + time.time()) * 500)
         self.me = Profile.parse(payload.get("profile"))
         self.chats = {}
         for chat_data in payload.get("chats") or []:
@@ -188,3 +197,18 @@ class Client(ChatsMixin, ContactsMixin):
 
     async def _handle_frame(self, frame: Frame) -> None:
         await self._emit("raw", frame)
+        payload = frame.payload if isinstance(frame.payload, dict) else {}
+        if frame.opcode == Opcode.ON_MESSAGE:
+            await self._handle_message(payload)
+
+    async def _handle_message(self, payload: Dict[str, Any]) -> None:
+        data = payload.get("message")
+        if not isinstance(data, dict):
+            return
+        message = Message.parse(data, int(payload.get("chatId") or 0))
+        if message.status == MessageStatus.EDITED:
+            await self._emit("message_edit", message)
+        elif message.status == MessageStatus.REMOVED:
+            await self._emit("message_delete", message)
+        else:
+            await self._emit("message", message)
