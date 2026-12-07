@@ -7,7 +7,7 @@ import time
 from collections import defaultdict
 from typing import Any, Callable, Dict, List, Optional, TypeVar
 
-from .api import ChatsMixin, ContactsMixin, MediaMixin, MessagesMixin, ReactionsMixin
+from .api import ChatsMixin, ContactsMixin, MediaMixin, MessagesMixin, ReactionsMixin, SearchMixin
 from .config import Config
 from .enums import MessageStatus, Opcode
 from .errors import SessionExpiredError
@@ -20,7 +20,7 @@ logger = logging.getLogger("aiomaxuser")
 Handler = TypeVar("Handler", bound=Callable[..., Any])
 
 
-class Client(ChatsMixin, ContactsMixin, MessagesMixin, ReactionsMixin, MediaMixin):
+class Client(ChatsMixin, ContactsMixin, MessagesMixin, ReactionsMixin, SearchMixin, MediaMixin):
     def __init__(self, config: Config) -> None:
         self.config = config
         self.me: Optional[Profile] = None

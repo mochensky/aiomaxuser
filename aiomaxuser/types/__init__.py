@@ -11,6 +11,7 @@ from .chat import Chat
 from .message import Element, Message, MessageLink, MessageViews
 from .presence import Presence
 from .reactions import ReactionUser, Reactions
+from .search import FoundMessage, GlobalSearch, MessageSearch
 from .user import Profile, User
 
 __all__ = [
@@ -20,8 +21,11 @@ __all__ = [
     "ControlAttachment",
     "Element",
     "FileAttachment",
+    "FoundMessage",
+    "GlobalSearch",
     "Message",
     "MessageLink",
+    "MessageSearch",
     "MessageViews",
     "PhotoAttachment",
     "Presence",
