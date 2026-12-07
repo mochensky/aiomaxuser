@@ -1,5 +1,6 @@
 from .client import Client
 from .config import Config, UserAgent
+from .formatting import parse_html, to_html
 from .enums import AttachmentType, ChatType, ElementType, MessageStatus, PresenceStatus, TypingAction
 from .errors import (
     ConnectionClosedError,
@@ -60,4 +61,6 @@ __all__ = [
     "User",
     "UserAgent",
     "VideoAttachment",
+    "parse_html",
+    "to_html",
 ]

@@ -28,6 +28,7 @@ class Client(ChatsMixin, ContactsMixin, MessagesMixin):
         self._handlers: Dict[str, List[Callable[..., Any]]] = defaultdict(list)
         self._session_id = int(time.time() * 1000)
         self._time_offset = 0
+        self._last_cid = 0
         self._running = False
         self._stopped = asyncio.Event()
         self._reconnect_task: Optional[asyncio.Task[None]] = None

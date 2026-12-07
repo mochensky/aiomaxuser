@@ -96,6 +96,12 @@ class Message:
         return self.status == MessageStatus.REMOVED
 
     @property
+    def html(self) -> str:
+        from ..formatting import to_html
+
+        return to_html(self.text, self.elements)
+
+    @property
     def reply_to(self) -> Optional["Message"]:
         return self.link.message if self.link and self.link.type == "REPLY" else None
 
