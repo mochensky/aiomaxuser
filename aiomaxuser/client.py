@@ -7,7 +7,7 @@ import time
 from collections import defaultdict
 from typing import Any, Callable, Dict, List, Optional, TypeVar
 
-from .api import ChatsMixin, ContactsMixin, MessagesMixin
+from .api import ChatsMixin, ContactsMixin, MediaMixin, MessagesMixin
 from .config import Config
 from .enums import MessageStatus, Opcode
 from .errors import SessionExpiredError
@@ -19,7 +19,7 @@ logger = logging.getLogger("aiomaxuser")
 Handler = TypeVar("Handler", bound=Callable[..., Any])
 
 
-class Client(ChatsMixin, ContactsMixin, MessagesMixin):
+class Client(ChatsMixin, ContactsMixin, MessagesMixin, MediaMixin):
     def __init__(self, config: Config) -> None:
         self.config = config
         self.me: Optional[Profile] = None
@@ -29,6 +29,7 @@ class Client(ChatsMixin, ContactsMixin, MessagesMixin):
         self._session_id = int(time.time() * 1000)
         self._time_offset = 0
         self._last_cid = 0
+        self._attach_waiters: Dict[str, "asyncio.Future[None]"] = {}
         self._running = False
         self._stopped = asyncio.Event()
         self._reconnect_task: Optional[asyncio.Task[None]] = None
@@ -201,6 +202,8 @@ class Client(ChatsMixin, ContactsMixin, MessagesMixin):
         payload = frame.payload if isinstance(frame.payload, dict) else {}
         if frame.opcode == Opcode.ON_MESSAGE:
             await self._handle_message(payload)
+        elif frame.opcode == Opcode.ON_ATTACH_READY:
+            self._handle_attach_ready(payload)
 
     async def _handle_message(self, payload: Dict[str, Any]) -> None:
         data = payload.get("message")
