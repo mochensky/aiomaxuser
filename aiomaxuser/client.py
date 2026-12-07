@@ -75,6 +75,15 @@ class Client(ChatsMixin, ContactsMixin, MessagesMixin, MediaMixin):
     async def idle(self) -> None:
         await self._stopped.wait()
 
+    async def set_ghost_mode(self, enabled: bool) -> None:
+        self.config.ghost_mode = enabled
+        if self.connected:
+            await self._connection.ping()
+
+    async def show_online(self, duration: float = 60.0) -> None:
+        if self._connection.show_online(duration) and self.connected:
+            await self._connection.ping()
+
     def on(self, event: str) -> Callable[[Handler], Handler]:
         def decorator(handler: Handler) -> Handler:
             self._handlers[event].append(handler)
