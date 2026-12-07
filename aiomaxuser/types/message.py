@@ -44,6 +44,17 @@ class Element:
 
 
 @dataclass
+class MessageViews:
+    views: int = 0
+    forwards: int = 0
+
+    @classmethod
+    def parse(cls, data: Any) -> "MessageViews":
+        data = as_dict(data)
+        return cls(views=as_int(data.get("views")), forwards=as_int(data.get("forwards")))
+
+
+@dataclass
 class MessageLink:
     type: str
     message: Optional["Message"] = None

@@ -7,7 +7,7 @@ from ..enums import Opcode
 from ..errors import InvalidResponseError
 from ..formatting import prepare_text
 from ..transport import Int64
-from ..types import Attachment, Element, Message
+from ..types import Attachment, Element, Message, MessageViews
 
 if TYPE_CHECKING:
     from ..client import Client
@@ -34,9 +34,26 @@ class MessagesMixin:
         messages = [Message.parse(data, chat_id) for data in payload.get("messages") or []]
         return sorted(messages, key=lambda message: (message.time, message.id))
 
-    async def get_message(self: "Client", chat_id: int, message_id: int, time_hint: int) -> Optional[Message]:
-        messages = await self.get_history(chat_id, limit=1, before=time_hint, after=1)
-        return next((message for message in messages if message.id == message_id), None)
+    async def get_messages(self: "Client", chat_id: int, message_ids: Iterable[int]) -> List[Message]:
+        payload = await self._request(
+            Opcode.GET_MESSAGES_BY_ID,
+            {"chatId": Int64(chat_id), "messageIds": [Int64(message_id) for message_id in message_ids]},
+        )
+        return [Message.parse(data, chat_id) for data in payload.get("messages") or []]
+
+    async def get_message(self: "Client", chat_id: int, message_id: int) -> Optional[Message]:
+        messages = await self.get_messages(chat_id, [message_id])
+        return messages[0] if messages else None
+
+    async def get_message_views(self: "Client", chat_id: int, message_ids: Iterable[int]) -> Dict[int, MessageViews]:
+        payload = await self._request(
+            Opcode.GET_MESSAGE_STATS,
+            {"chatId": Int64(chat_id), "messageIds": [Int64(message_id) for message_id in message_ids], "readOnly": True},
+        )
+        stats = payload.get("stats")
+        if not isinstance(stats, dict):
+            return {}
+        return {int(message_id): MessageViews.parse(data) for message_id, data in stats.items()}
 
     def _next_cid(self: "Client") -> int:
         cid = -int(time.time() * 1000)
