@@ -13,6 +13,7 @@ from .enums import MessageStatus, Opcode
 from .errors import SessionExpiredError
 from .transport import Connection, Frame, Int64
 from .types import Chat, Message, Presence, Profile
+from .versions import update_app_version
 
 logger = logging.getLogger("aiomaxuser")
 
@@ -30,6 +31,7 @@ class Client(ChatsMixin, ContactsMixin, MessagesMixin, MediaMixin):
         self._time_offset = 0
         self._last_cid = 0
         self._attach_waiters: Dict[str, "asyncio.Future[None]"] = {}
+        self._version_checked = False
         self._running = False
         self._stopped = asyncio.Event()
         self._reconnect_task: Optional[asyncio.Task[None]] = None
@@ -152,6 +154,9 @@ class Client(ChatsMixin, ContactsMixin, MessagesMixin, MediaMixin):
         }
 
     async def _connect(self) -> None:
+        if self.config.auto_update_version and not self._version_checked:
+            await update_app_version(self.config.user_agent, self.config.proxy)
+            self._version_checked = True
         await self._connection.connect()
         await self._request(Opcode.INIT, self._init_payload())
         started = time.time()
