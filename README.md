@@ -51,11 +51,11 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
-Как получить токен и device ID, а также описание всех возможностей — в [документации](https://github.com/mochensky/aiomaxuser/blob/main/README/ru/README.md).
+Как получить токен и device ID, а также описание всех возможностей - в [документации](https://github.com/mochensky/aiomaxuser/blob/main/README/ru/README.md).
 
 ## Также
 
-[max2tg](https://github.com/mochensky/max2tg) — готовый мост между MAX и Telegram от меня: пересылает сообщения из MAX в Telegram и позволяет отвечать обратно. Подойдёт, если нужна пересылка без написания кода.
+[max2tg](https://github.com/mochensky/max2tg) - готовый мост между MAX и Telegram от меня: пересылает сообщения из MAX в Telegram и позволяет отвечать обратно. Подойдёт, если нужна пересылка без написания кода.
 
 ## Лицензия
 

@@ -39,20 +39,20 @@ An asynchronous Python library for the user API of the [MAX](https://max.ru) mes
 
 ## Features
 
-- **The new MAX binary protocol** — MessagePack and LZ4, as in the current web client.
-- **Browser-like behavior** — headers, the order of requests and the web client version repeat web.max.ru, the MAX version is updated automatically.
-- **Messages** — history, sending, replies, forwarding, editing, deletion, pins and views of posts.
-- **Reactions and search** — reactions to messages, search in a chat, in all messages and global search.
-- **Groups and channels** — creation, title, photo, members, leaving, deletion and clearing history.
-- **Contacts and profile** — adding, renaming, blocking, search by phone and editing the profile.
-- **Formatting** — bold, italic, underlined, strikethrough, monospace text, quotes and links via HTML in both directions.
-- **Media** — uploading photos, videos and files, getting links and downloading attachments.
-- **Real-time events** — new, edited and deleted messages, online status.
-- **Chats and users** — chat list, profiles, presence, read marks, "typing...".
-- **Ghost mode** — the account is not shown as online.
-- **SOCKS5 proxy** — for both WebSocket and media.
-- **Auto-reconnect** — with growing delay and an event about an expired session.
-- **Fully typed** — dataclass models, enums and `py.typed`.
+- **The new MAX binary protocol** - MessagePack and LZ4, as in the current web client.
+- **Browser-like behavior** - headers, the order of requests and the web client version repeat web.max.ru, the MAX version is updated automatically.
+- **Messages** - history, sending, replies, forwarding, editing, deletion, pins and views of posts.
+- **Reactions and search** - reactions to messages, search in a chat, in all messages and global search.
+- **Groups and channels** - creation, title, photo, members, leaving, deletion and clearing history.
+- **Contacts and profile** - adding, renaming, blocking, search by phone and editing the profile.
+- **Formatting** - bold, italic, underlined, strikethrough, monospace text, quotes and links via HTML in both directions.
+- **Media** - uploading photos, videos and files, getting links and downloading attachments.
+- **Real-time events** - new, edited and deleted messages, online status.
+- **Chats and users** - chat list, profiles, presence, read marks, "typing...".
+- **Ghost mode** - the account is not shown as online.
+- **SOCKS5 proxy** - for both WebSocket and media.
+- **Auto-reconnect** - with growing delay and an event about an expired session.
+- **Fully typed** - dataclass models, enums and `py.typed`.
 
 ## Installation
 
@@ -78,11 +78,11 @@ Two values are needed to connect: a **token** and a **device ID**. Both are stor
 2. Press `F12` to open DevTools.
 3. Go to the **Application** tab (Chrome/Edge) or **Storage** (Firefox).
 4. Open **Local Storage** → `https://web.max.ru`.
-5. Find the `token` field inside the `__oneme_auth` key — this is the token.
+5. Find the `token` field inside the `__oneme_auth` key - this is the token.
 6. The `__oneme_device_id` key is the device ID.
 
 > [!IMPORTANT]
-> The token is tied to the browser session: if you log out of MAX in the browser, the token stops working. It is convenient to log in to MAX in a separate browser profile and simply close the tab. Never share the token — it gives full access to the account.
+> The token is tied to the browser session: if you log out of MAX in the browser, the token stops working. It is convenient to log in to MAX in a separate browser profile and simply close the tab. Never share the token - it gives full access to the account.
 
 ## Quick start
 
@@ -117,8 +117,8 @@ All settings are passed to `Config`:
 
 | Field | Default | Description |
 |---|---|---|
-| `token` | — | MAX session token |
-| `device_id` | — | MAX session device ID |
+| `token` | - | MAX session token |
+| `device_id` | - | MAX session device ID |
 | `user_agent` | `UserAgent()` | browser the client introduces itself as, see [MAX version and browser](#max-version-and-browser) |
 | `proxy` | `None` | SOCKS5 proxy, see [Proxy](#proxy) |
 | `ghost_mode` | `False` | ghost mode, see [Ghost mode](#ghost-mode) |
@@ -176,8 +176,8 @@ async def edited(message: Message) -> None:
 | `on_message_edit` | `Message` | a message was edited |
 | `on_message_delete` | `Message` | a message was deleted |
 | `on_presence` | `Presence` | a user came online or went offline |
-| `on_connect` | — | the client connected and logged in (including after reconnection) |
-| `on_disconnect` | `str` — reason | the connection was lost |
+| `on_connect` | - | the client connected and logged in (including after reconnection) |
+| `on_disconnect` | `str` - reason | the connection was lost |
 | `on_session_expired` | `SessionExpiredError` | the MAX session is no longer valid, the client is stopped |
 | `on_raw` | `Frame` | any event from the server, for things not covered by the library yet |
 
@@ -472,19 +472,19 @@ logging.getLogger("aiomaxuser.transport").setLevel(logging.DEBUG)
 | `reactions` | reactions (`Reactions`) |
 | `cid`, `type`, `raw` | service fields and raw data |
 
-**`Chat`** — `id`, `type` (`ChatType.DIALOG`, `CHAT`, `CHANNEL`), `title`, `status`, `owner_id`, `participants`, `participants_count`, `admin_ids`, `icon_url`, `link`, `created`, `modified`, `join_time`, `last_message`, `pinned_message`, `is_dialog`, `companion_id(my_id)`.
+**`Chat`** - `id`, `type` (`ChatType.DIALOG`, `CHAT`, `CHANNEL`), `title`, `status`, `owner_id`, `participants`, `participants_count`, `admin_ids`, `icon_url`, `link`, `created`, `modified`, `join_time`, `last_message`, `pinned_message`, `is_dialog`, `companion_id(my_id)`.
 
-**`User`** — `id`, `first_name`, `last_name`, `full_name`, `phone`, `description`, `link`, `photo_url`, `photo_id`, `account_status`, `update_time`, `options`. **`Profile`** — the same for your own account plus `profile_options`.
+**`User`** - `id`, `first_name`, `last_name`, `full_name`, `phone`, `description`, `link`, `photo_url`, `photo_id`, `account_status`, `update_time`, `options`. **`Profile`** - the same for your own account plus `profile_options`.
 
-**`Presence`** — `user_id`, `status`, `online`, `seen`, `last_seen`.
+**`Presence`** - `user_id`, `status`, `online`, `seen`, `last_seen`.
 
-**`Reactions`** — `counters` (reaction → count), `total`, `my_reaction`. **`ReactionUser`** — `user_id`, `reaction`.
+**`Reactions`** - `counters` (reaction → count), `total`, `my_reaction`. **`ReactionUser`** - `user_id`, `reaction`.
 
-**`ChatMember`** — `user`, `presence`, `read_mark`. **`MessageViews`** — `views`, `forwards`. **`ResolvedLink`** — `chat`, `user`.
+**`ChatMember`** - `user`, `presence`, `read_mark`. **`MessageViews`** - `views`, `forwards`. **`ResolvedLink`** - `chat`, `user`.
 
-**`MessageSearch`** — `results` (a list of `FoundMessage` with the `message` and `highlights` fields), `total`, `marker`, `has_more`. **`GlobalSearch`** — `chats`, `users`.
+**`MessageSearch`** - `results` (a list of `FoundMessage` with the `message` and `highlights` fields), `total`, `marker`, `has_more`. **`GlobalSearch`** - `chats`, `users`.
 
-**Attachments** — a common `Attachment` class with the `type` field:
+**Attachments** - a common `Attachment` class with the `type` field:
 
 | Class | Fields |
 |---|---|
@@ -493,7 +493,7 @@ logging.getLogger("aiomaxuser.transport").setLevel(logging.DEBUG)
 | `FileAttachment` | `file_id`, `name`, `size`, `token` |
 | `AudioAttachment` | `audio_id`, `url`, `token`, `duration`, `transcription_status` |
 | `StickerAttachment` | `sticker_id`, `url`, `width`, `height` |
-| `ControlAttachment` | `event`, `user_id`, `user_ids` — system events of a chat |
+| `ControlAttachment` | `event`, `user_id`, `user_ids` - system events of a chat |
 
 Every model has a `raw` field with the raw data from the server.
 
@@ -517,8 +517,8 @@ The [`examples`](../../examples) folder contains ready scripts. They take the se
 
 Main differences:
 
-- the project is renamed: the `max-user-api` repository → `aiomaxuser`, the `max_user_api` import → `aiomaxuser`, installation — `pip install aiomaxuser`;
-- `UserAgentConfig` → `UserAgent`, the `debug` field is removed — use `logging`;
+- the project is renamed: the `max-user-api` repository → `aiomaxuser`, the `max_user_api` import → `aiomaxuser`, installation - `pip install aiomaxuser`;
+- `UserAgentConfig` → `UserAgent`, the `debug` field is removed - use `logging`;
 - `client.chats` is a `dict[int, Chat]` instead of a list;
 - `subscribe_to_chat` → `open_chat`;
 - `on_deleted` / `on_edited` → `on_message_delete` / `on_message_edit`;
@@ -529,23 +529,23 @@ Main differences:
 ```
 ├── aiomaxuser/
 │   ├── api/
-│   │   ├── chats.py       — chats, read marks, pins, notifications and links
-│   │   ├── contacts.py    — users, presence, contacts and profile
-│   │   ├── groups.py      — groups and channels
-│   │   ├── media.py       — uploading and downloading media
-│   │   ├── messages.py    — history, sending, editing, deletion
-│   │   ├── reactions.py   — reactions
-│   │   └── search.py      — search
+│   │   ├── chats.py       - chats, read marks, pins, notifications and links
+│   │   ├── contacts.py    - users, presence, contacts and profile
+│   │   ├── groups.py      - groups and channels
+│   │   ├── media.py       - uploading and downloading media
+│   │   ├── messages.py    - history, sending, editing, deletion
+│   │   ├── reactions.py   - reactions
+│   │   └── search.py      - search
 │   ├── transport/
-│   │   ├── connection.py  — WebSocket, requests, pings
-│   │   └── protocol.py    — MAX binary protocol (MessagePack, LZ4)
-│   ├── types/             — data models
-│   ├── client.py          — client, events, reconnection
-│   ├── config.py          — settings
-│   ├── enums.py           — enums
-│   ├── errors.py          — exceptions
-│   ├── formatting.py      — HTML formatting
-│   └── versions.py        — automatic update of the MAX version
-├── examples/              — examples
+│   │   ├── connection.py  - WebSocket, requests, pings
+│   │   └── protocol.py    - MAX binary protocol (MessagePack, LZ4)
+│   ├── types/             - data models
+│   ├── client.py          - client, events, reconnection
+│   ├── config.py          - settings
+│   ├── enums.py           - enums
+│   ├── errors.py          - exceptions
+│   ├── formatting.py      - HTML formatting
+│   └── versions.py        - automatic update of the MAX version
+├── examples/              - examples
 └── pyproject.toml
 ```

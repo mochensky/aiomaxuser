@@ -39,20 +39,20 @@
 
 ## Возможности
 
-- **Новый бинарный протокол MAX** — MessagePack и LZ4, как в актуальном веб-клиенте.
-- **Поведение как у браузера** — заголовки, порядок запросов и версия веб-клиента повторяют web.max.ru, версия MAX обновляется автоматически.
-- **Сообщения** — история, отправка, ответы, пересылка, правка, удаление, закрепы и просмотры постов.
-- **Реакции и поиск** — реакции на сообщения, поиск по чату, по всем сообщениям и глобальный.
-- **Группы и каналы** — создание, название, аватар, участники, выход, удаление и очистка истории.
-- **Контакты и профиль** — добавление, переименование, блокировка, поиск по номеру и редактирование профиля.
-- **Форматирование** — жирный, курсив, подчёркнутый, зачёркнутый, моноширинный текст, цитаты и ссылки через HTML в обе стороны.
-- **Медиа** — загрузка фото, видео и файлов, получение ссылок и скачивание вложений.
-- **События в реальном времени** — новые, отредактированные и удалённые сообщения, статусы в сети.
-- **Чаты и пользователи** — список чатов, профили, статусы, отметка о прочтении, «печатает...».
-- **Режим призрака** — аккаунт не отображается в сети.
-- **SOCKS5-прокси** — и для WebSocket, и для загрузки медиа.
-- **Автопереподключение** — с нарастающей задержкой и событием об истечении сессии.
-- **Полная типизация** — модели на dataclass, перечисления и `py.typed`.
+- **Новый бинарный протокол MAX** - MessagePack и LZ4, как в актуальном веб-клиенте.
+- **Поведение как у браузера** - заголовки, порядок запросов и версия веб-клиента повторяют web.max.ru, версия MAX обновляется автоматически.
+- **Сообщения** - история, отправка, ответы, пересылка, правка, удаление, закрепы и просмотры постов.
+- **Реакции и поиск** - реакции на сообщения, поиск по чату, по всем сообщениям и глобальный.
+- **Группы и каналы** - создание, название, аватар, участники, выход, удаление и очистка истории.
+- **Контакты и профиль** - добавление, переименование, блокировка, поиск по номеру и редактирование профиля.
+- **Форматирование** - жирный, курсив, подчёркнутый, зачёркнутый, моноширинный текст, цитаты и ссылки через HTML в обе стороны.
+- **Медиа** - загрузка фото, видео и файлов, получение ссылок и скачивание вложений.
+- **События в реальном времени** - новые, отредактированные и удалённые сообщения, статусы в сети.
+- **Чаты и пользователи** - список чатов, профили, статусы, отметка о прочтении, «печатает...».
+- **Режим призрака** - аккаунт не отображается в сети.
+- **SOCKS5-прокси** - и для WebSocket, и для загрузки медиа.
+- **Автопереподключение** - с нарастающей задержкой и событием об истечении сессии.
+- **Полная типизация** - модели на dataclass, перечисления и `py.typed`.
 
 ## Установка
 
@@ -78,11 +78,11 @@ pip install .
 2. Нажмите `F12`, чтобы открыть DevTools.
 3. Перейдите на вкладку **Application** (Chrome/Edge) или **Storage** (Firefox).
 4. Откройте **Local Storage** → `https://web.max.ru`.
-5. В ключе `__oneme_auth` найдите поле `token` — это токен.
-6. Ключ `__oneme_device_id` — это device ID.
+5. В ключе `__oneme_auth` найдите поле `token` - это токен.
+6. Ключ `__oneme_device_id` - это device ID.
 
 > [!IMPORTANT]
-> Токен привязан к сессии браузера: если выйти из MAX в браузере, токен перестанет действовать. Удобно войти в MAX в отдельном профиле браузера и просто закрыть вкладку. Никому не передавайте токен — он даёт полный доступ к аккаунту.
+> Токен привязан к сессии браузера: если выйти из MAX в браузере, токен перестанет действовать. Удобно войти в MAX в отдельном профиле браузера и просто закрыть вкладку. Никому не передавайте токен - он даёт полный доступ к аккаунту.
 
 ## Быстрый старт
 
@@ -109,7 +109,7 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
-Чат с ID `0` — это «Избранное» вашего аккаунта, в него удобно отправлять тестовые сообщения.
+Чат с ID `0` - это «Избранное» вашего аккаунта, в него удобно отправлять тестовые сообщения.
 
 ## Конфигурация
 
@@ -117,8 +117,8 @@ asyncio.run(main())
 
 | Поле | По умолчанию | Описание |
 |---|---|---|
-| `token` | — | токен сессии MAX |
-| `device_id` | — | device ID сессии MAX |
+| `token` | - | токен сессии MAX |
+| `device_id` | - | device ID сессии MAX |
 | `user_agent` | `UserAgent()` | браузер, которым представляется клиент, см. [Версия MAX и браузер](#версия-max-и-браузер) |
 | `proxy` | `None` | SOCKS5-прокси, см. [Прокси](#прокси) |
 | `ghost_mode` | `False` | режим призрака, см. [Режим призрака](#режим-призрака) |
@@ -176,8 +176,8 @@ async def edited(message: Message) -> None:
 | `on_message_edit` | `Message` | сообщение отредактировано |
 | `on_message_delete` | `Message` | сообщение удалено |
 | `on_presence` | `Presence` | пользователь появился в сети или вышел из неё |
-| `on_connect` | — | клиент подключился и вошёл в аккаунт (в том числе после переподключения) |
-| `on_disconnect` | `str` — причина | соединение потеряно |
+| `on_connect` | - | клиент подключился и вошёл в аккаунт (в том числе после переподключения) |
+| `on_disconnect` | `str` - причина | соединение потеряно |
 | `on_session_expired` | `SessionExpiredError` | сессия MAX больше не действует, клиент остановлен |
 | `on_raw` | `Frame` | любое событие от сервера, для того, чего ещё нет в библиотеке |
 
@@ -400,7 +400,7 @@ config = Config(token=..., device_id=..., proxy="socks5://user:password@proxy.ex
 
 ## Версия MAX и браузер
 
-Клиент представляется MAX как веб-клиент в Яндекс Браузере. При `auto_update_version=True` при каждом запуске библиотека получает актуальную версию веб-клиента с web.max.ru, а если не получилось — использует значение из `UserAgent`.
+Клиент представляется MAX как веб-клиент в Яндекс Браузере. При `auto_update_version=True` при каждом запуске библиотека получает актуальную версию веб-клиента с web.max.ru, а если не получилось - использует значение из `UserAgent`.
 
 ```python
 from aiomaxuser import UserAgent
@@ -472,19 +472,19 @@ logging.getLogger("aiomaxuser.transport").setLevel(logging.DEBUG)
 | `reactions` | реакции (`Reactions`) |
 | `cid`, `type`, `raw` | служебные поля и исходные данные |
 
-**`Chat`** — `id`, `type` (`ChatType.DIALOG`, `CHAT`, `CHANNEL`), `title`, `status`, `owner_id`, `participants`, `participants_count`, `admin_ids`, `icon_url`, `link`, `created`, `modified`, `join_time`, `last_message`, `pinned_message`, `is_dialog`, `companion_id(my_id)`.
+**`Chat`** - `id`, `type` (`ChatType.DIALOG`, `CHAT`, `CHANNEL`), `title`, `status`, `owner_id`, `participants`, `participants_count`, `admin_ids`, `icon_url`, `link`, `created`, `modified`, `join_time`, `last_message`, `pinned_message`, `is_dialog`, `companion_id(my_id)`.
 
-**`User`** — `id`, `first_name`, `last_name`, `full_name`, `phone`, `description`, `link`, `photo_url`, `photo_id`, `account_status`, `update_time`, `options`. **`Profile`** — то же для своего аккаунта и `profile_options`.
+**`User`** - `id`, `first_name`, `last_name`, `full_name`, `phone`, `description`, `link`, `photo_url`, `photo_id`, `account_status`, `update_time`, `options`. **`Profile`** - то же для своего аккаунта и `profile_options`.
 
-**`Presence`** — `user_id`, `status`, `online`, `seen`, `last_seen`.
+**`Presence`** - `user_id`, `status`, `online`, `seen`, `last_seen`.
 
-**`Reactions`** — `counters` (реакция → количество), `total`, `my_reaction`. **`ReactionUser`** — `user_id`, `reaction`.
+**`Reactions`** - `counters` (реакция → количество), `total`, `my_reaction`. **`ReactionUser`** - `user_id`, `reaction`.
 
-**`ChatMember`** — `user`, `presence`, `read_mark`. **`MessageViews`** — `views`, `forwards`. **`ResolvedLink`** — `chat`, `user`.
+**`ChatMember`** - `user`, `presence`, `read_mark`. **`MessageViews`** - `views`, `forwards`. **`ResolvedLink`** - `chat`, `user`.
 
-**`MessageSearch`** — `results` (список `FoundMessage` с полями `message` и `highlights`), `total`, `marker`, `has_more`. **`GlobalSearch`** — `chats`, `users`.
+**`MessageSearch`** - `results` (список `FoundMessage` с полями `message` и `highlights`), `total`, `marker`, `has_more`. **`GlobalSearch`** - `chats`, `users`.
 
-**Вложения** — общий класс `Attachment` с полем `type`:
+**Вложения** - общий класс `Attachment` с полем `type`:
 
 | Класс | Поля |
 |---|---|
@@ -493,7 +493,7 @@ logging.getLogger("aiomaxuser.transport").setLevel(logging.DEBUG)
 | `FileAttachment` | `file_id`, `name`, `size`, `token` |
 | `AudioAttachment` | `audio_id`, `url`, `token`, `duration`, `transcription_status` |
 | `StickerAttachment` | `sticker_id`, `url`, `width`, `height` |
-| `ControlAttachment` | `event`, `user_id`, `user_ids` — системные события чата |
+| `ControlAttachment` | `event`, `user_id`, `user_ids` - системные события чата |
 
 У всех моделей есть поле `raw` с исходными данными от сервера.
 
@@ -517,9 +517,9 @@ logging.getLogger("aiomaxuser.transport").setLevel(logging.DEBUG)
 
 Основные отличия:
 
-- проект переименован: репозиторий `max-user-api` → `aiomaxuser`, импорт `max_user_api` → `aiomaxuser`, установка — `pip install aiomaxuser`;
-- `UserAgentConfig` → `UserAgent`, поле `debug` убрано — используйте `logging`;
-- `client.chats` — словарь `dict[int, Chat]`, а не список;
+- проект переименован: репозиторий `max-user-api` → `aiomaxuser`, импорт `max_user_api` → `aiomaxuser`, установка - `pip install aiomaxuser`;
+- `UserAgentConfig` → `UserAgent`, поле `debug` убрано - используйте `logging`;
+- `client.chats` - словарь `dict[int, Chat]`, а не список;
 - `subscribe_to_chat` → `open_chat`;
 - `on_deleted` / `on_edited` → `on_message_delete` / `on_message_edit`;
 - исключения: `MaxAPIError` → `MaxUserApiError`, `InvalidTokenError` → `SessionExpiredError`.
@@ -529,23 +529,23 @@ logging.getLogger("aiomaxuser.transport").setLevel(logging.DEBUG)
 ```
 ├── aiomaxuser/
 │   ├── api/
-│   │   ├── chats.py       — чаты, прочтение, закрепы, уведомления и ссылки
-│   │   ├── contacts.py    — пользователи, статусы, контакты и профиль
-│   │   ├── groups.py      — группы и каналы
-│   │   ├── media.py       — загрузка и скачивание медиа
-│   │   ├── messages.py    — история, отправка, правка, удаление
-│   │   ├── reactions.py   — реакции
-│   │   └── search.py      — поиск
+│   │   ├── chats.py       - чаты, прочтение, закрепы, уведомления и ссылки
+│   │   ├── contacts.py    - пользователи, статусы, контакты и профиль
+│   │   ├── groups.py      - группы и каналы
+│   │   ├── media.py       - загрузка и скачивание медиа
+│   │   ├── messages.py    - история, отправка, правка, удаление
+│   │   ├── reactions.py   - реакции
+│   │   └── search.py      - поиск
 │   ├── transport/
-│   │   ├── connection.py  — WebSocket, запросы, пинги
-│   │   └── protocol.py    — бинарный протокол MAX (MessagePack, LZ4)
-│   ├── types/             — модели данных
-│   ├── client.py          — клиент, события, переподключение
-│   ├── config.py          — настройки
-│   ├── enums.py           — перечисления
-│   ├── errors.py          — исключения
-│   ├── formatting.py      — HTML-форматирование
-│   └── versions.py        — автообновление версии MAX
-├── examples/              — примеры
+│   │   ├── connection.py  - WebSocket, запросы, пинги
+│   │   └── protocol.py    - бинарный протокол MAX (MessagePack, LZ4)
+│   ├── types/             - модели данных
+│   ├── client.py          - клиент, события, переподключение
+│   ├── config.py          - настройки
+│   ├── enums.py           - перечисления
+│   ├── errors.py          - исключения
+│   ├── formatting.py      - HTML-форматирование
+│   └── versions.py        - автообновление версии MAX
+├── examples/              - примеры
 └── pyproject.toml
 ```
