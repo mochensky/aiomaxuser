@@ -11,6 +11,7 @@
   - [Возможности](#возможности)
   - [Установка](#установка)
   - [Данные сессии MAX](#данные-сессии-max)
+  - [Вход через библиотеку](#вход-через-библиотеку)
   - [Быстрый старт](#быстрый-старт)
 - **Клиент**
   - [Конфигурация](#конфигурация)
@@ -25,6 +26,13 @@
   - [Поиск](#поиск)
   - [Форматирование](#форматирование)
   - [Медиа](#медиа)
+  - [Опросы](#опросы)
+  - [Стикеры](#стикеры)
+  - [Папки](#папки)
+  - [Истории](#истории)
+  - [Боты и звонки](#боты-и-звонки)
+  - [Сессии и пароль](#сессии-и-пароль)
+  - [Жалобы](#жалобы)
 - **Подключение**
   - [Режим призрака](#режим-призрака)
   - [Прокси](#прокси)
@@ -41,14 +49,16 @@
 
 - **Новый бинарный протокол MAX** - MessagePack и LZ4, как в актуальном веб-клиенте.
 - **Поведение как у браузера** - заголовки, порядок запросов и версия веб-клиента повторяют web.max.ru, версия MAX обновляется автоматически.
-- **Сообщения** - история, отправка, ответы, пересылка, правка, удаление, закрепы и просмотры постов.
+- **Сообщения** - история, отправка, ответы, пересылка, правка, удаление, отложенные сообщения, комментарии, закрепы и просмотры постов.
 - **Реакции и поиск** - реакции на сообщения, поиск по чату, по всем сообщениям и глобальный.
-- **Группы и каналы** - создание, название, аватар, участники, выход, удаление и очистка истории.
+- **Группы и каналы** - создание, настройки, участники, администраторы, заявки, ссылки-приглашения, удаление и очистка истории.
 - **Контакты и профиль** - добавление, переименование, блокировка, поиск по номеру и редактирование профиля.
 - **Форматирование** - жирный, курсив, подчёркнутый, зачёркнутый, моноширинный текст, цитаты и ссылки через HTML в обе стороны.
-- **Медиа** - загрузка фото, видео и файлов, получение ссылок и скачивание вложений.
-- **События в реальном времени** - новые, отредактированные и удалённые сообщения, статусы в сети.
-- **Чаты и пользователи** - список чатов, профили, статусы, отметка о прочтении, «печатает...».
+- **Медиа** - загрузка фото, видео, файлов, голосовых и кружков, скачивание вложений, расшифровка голосовых.
+- **Опросы, стикеры, папки, истории и боты** - всё, что есть в веб-версии, кроме самих звонков.
+- **Вход в аккаунт** - по QR-коду или номеру телефона, список сессий и пароль.
+- **События в реальном времени** - сообщения, реакции, прочтение, "печатает...", изменения чатов, статусы в сети и другие.
+- **Чаты и пользователи** - полный список чатов со счётчиками непрочитанного, профили, статусы, черновики.
 - **Режим призрака** - аккаунт не отображается в сети.
 - **SOCKS5-прокси** - и для WebSocket, и для загрузки медиа.
 - **Автопереподключение** - с нарастающей задержкой и событием об истечении сессии.
@@ -84,6 +94,41 @@ pip install .
 > [!IMPORTANT]
 > Токен привязан к сессии браузера: если выйти из MAX в браузере, токен перестанет действовать. Удобно войти в MAX в отдельном профиле браузера и просто закрыть вкладку. Никому не передавайте токен - он даёт полный доступ к аккаунту.
 
+## Вход через библиотеку
+
+Токен можно получить и без браузера: класс `Auth` входит в аккаунт по QR-коду, который сканируется в приложении MAX.
+
+```python
+from aiomaxuser import Auth, PasswordRequiredError
+
+async with Auth() as auth:
+    qr = await auth.create_qr()
+    print(qr.link)
+    try:
+        credentials = await auth.wait_qr(qr)
+    except PasswordRequiredError as error:
+        credentials = await auth.check_password(error.challenge, input("Пароль: "))
+
+config = Config(token=credentials.token, device_id=credentials.device_id)
+```
+
+Ссылку `qr.link` нужно показать как QR-код, готовый скрипт - [`login.py`](../../examples/login.py). Входите один раз и сохраните `Credentials`: каждый вход создаёт новую сессию в аккаунте.
+
+| Метод | Описание |
+|---|---|
+| `await create_qr()` | создать QR-код: `QrCode` с полями `link` и `ttl` (срок действия в секундах) |
+| `await wait_qr(qr)` | дождаться подтверждения в приложении и получить `Credentials` |
+| `await get_captcha_link(phone)` | ссылка на проверку "я не робот" для номера или `None`, если она не нужна |
+| `await request_code(phone, captcha_token=None, resend=False)` | запросить код для входа по номеру: `SentCode` |
+| `await check_code(sent_code, code)` | войти по коду из SMS |
+| `await get_call_number(sent_code)` | номер, на который нужно позвонить, если `sent_code.by_call` |
+| `await wait_call(sent_code)` | дождаться звонка и войти |
+| `await check_password(challenge, password)` | ввести пароль аккаунта после `PasswordRequiredError` |
+| `await register(token, first_name, last_name=None)` | создать аккаунт после `RegistrationRequiredError` |
+
+> [!NOTE]
+> Для входа по номеру MAX требует пройти проверку "я не робот". Библиотека её не обходит: `get_captcha_link` возвращает ссылку, а токен пройденной проверки передаётся в `request_code`. Поэтому проще входить по QR-коду.
+
 ## Быстрый старт
 
 ```python
@@ -109,7 +154,7 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
-Чат с ID `0` - это «Избранное» вашего аккаунта, в него удобно отправлять тестовые сообщения.
+Чат с ID `0` - это "Избранное" вашего аккаунта, в него удобно отправлять тестовые сообщения.
 
 ## Конфигурация
 
@@ -154,7 +199,11 @@ async with Client(config) as client:
 | `await idle()` | ждать, пока клиент не будет остановлен |
 | `connected` | есть ли сейчас соединение |
 | `me` | профиль аккаунта (`Profile`) |
-| `chats` | чаты, загруженные при входе: `dict[int, Chat]` |
+| `chats` | загруженные чаты, обновляются событиями: `dict[int, Chat]` |
+| `users` | известные пользователи: `dict[int, User]` |
+| `contacts` | контакты: `list[User]` |
+| `settings` | настройки аккаунта: `dict` |
+| `dialog_id(user_id)` | ID личного чата с пользователем |
 
 ## События
 
@@ -175,11 +224,29 @@ async def edited(message: Message) -> None:
 | `on_message` | `Message` | новое сообщение |
 | `on_message_edit` | `Message` | сообщение отредактировано |
 | `on_message_delete` | `Message` | сообщение удалено |
+| `on_messages_delete` | `DeletedMessages` | сообщения удалены, в `message_ids` их ID |
+| `on_reactions` | `ReactionsUpdate` | изменились реакции на сообщение |
+| `on_read` | `ReadMark` | вы или собеседник прочитали чат до времени `time` |
+| `on_typing` | `Typing` | собеседник печатает или отправляет медиа |
+| `on_pinned` | `PinnedState` | изменились закреплённые сообщения |
+| `on_scheduled` | `ScheduledUpdate` | отложенное сообщение добавлено, изменено, удалено или отправлено |
+| `on_draft` | `Draft` | черновик изменён на другом устройстве, пустой `text` - черновик удалён |
+| `on_transcription` | `Transcription` | готова расшифровка голосового |
+| `on_chat` | `Chat` | изменился чат: название, участники, права |
+| `on_contact` | `User` | изменился пользователь или контакт |
+| `on_profile` | `Profile` | изменился ваш профиль |
+| `on_settings` | `dict` | изменились настройки аккаунта |
+| `on_folders` | `list[Folder]` | изменились папки |
+| `on_stories` | `StoryOwner` | у кого-то изменились истории |
+| `on_call` | `IncomingCall` | входящий звонок |
+| `on_token` | `str` | MAX выдал новый токен, сохраните его вместо старого |
 | `on_presence` | `Presence` | пользователь появился в сети или вышел из неё |
 | `on_connect` | - | клиент подключился и вошёл в аккаунт (в том числе после переподключения) |
 | `on_disconnect` | `str` - причина | соединение потеряно |
 | `on_session_expired` | `SessionExpiredError` | сессия MAX больше не действует, клиент остановлен |
 | `on_raw` | `Frame` | любое событие от сервера, для того, чего ещё нет в библиотеке |
+
+Об удалении MAX сообщает одним из двух событий: `on_message_delete` или `on_messages_delete`, поэтому следить нужно за обоими.
 
 Сообщения, отправленные из этого же клиента, MAX обратно не присылает, а сообщения с других устройств аккаунта приходят как обычные.
 
@@ -189,16 +256,30 @@ async def edited(message: Message) -> None:
 |---|---|
 | `await get_chats(chat_ids)` | получить чаты по ID |
 | `await get_chat(chat_id, refresh=False)` | получить чат из кэша или с сервера |
-| `await open_chat(chat_id)` | «открыть» чат, как это делает веб-клиент |
-| `await close_chat(chat_id)` | «закрыть» чат |
+| `await load_all_chats()` | загрузить все чаты аккаунта, а не только первые `chats_count` |
+| `await open_chat(chat_id, post_id=None)` | "открыть" чат, как это делает веб-клиент |
+| `await close_chat(chat_id, post_id=None)` | "закрыть" чат |
 | `await read_chat(chat_id)` | отметить чат прочитанным до последнего сообщения |
 | `await mark_read(chat_id, message_id, time)` | отметить прочитанным до конкретного сообщения |
-| `await send_typing(chat_id, action=TypingAction.TEXT)` | показать «печатает...» или «отправляет фото / видео / файл» |
+| `await mark_unread(chat_id, time)` | отметить непрочитанным с сообщения со временем `time` |
+| `await send_typing(chat_id, action=TypingAction.TEXT)` | показать "печатает..." или "отправляет фото / видео / файл" |
 | `await pin_message(chat_id, message_id, notify=False)` | закрепить сообщение |
 | `await unpin_message(chat_id)` | открепить сообщение |
+| `await pin_messages(chat_id, message_ids, for_me=False, notify=False)` | закрепить несколько сообщений, у всех или только у себя |
+| `await unpin_messages(chat_id, message_ids)` | открепить эти сообщения |
+| `await unpin_all_messages(chat_id)` | открепить все сообщения |
+| `await get_pinned_messages(chat_id, limit=30, before=None)` | закреплённые сообщения |
+| `await get_pinned_state(chat_id)` | сколько сообщений закреплено: `PinnedState` |
 | `await mute_chat(chat_id, duration=None)` | отключить уведомления на `duration` секунд или навсегда |
 | `await unmute_chat(chat_id)` | включить уведомления |
 | `await resolve_link(link)` | узнать, на какой чат или пользователя ведёт ссылка MAX |
+| `await join_chat(link)` | вступить в чат или канал по ссылке |
+| `await get_link_preview(url)` | превью ссылки: `LinkAttachment` или `None` |
+| `await get_chat_media(chat_id, types=(PHOTO, VIDEO), limit=50, before_id=None)` | сообщения с медиа, типы - `ChatMediaType`: `ChatMedia` |
+| `await get_common_chats(user_id, limit=50)` | общие чаты с пользователем |
+| `await get_similar_channels(chat_id)` | похожие каналы |
+| `await save_draft(chat_id, text, reply_to=None)` | сохранить черновик |
+| `await delete_draft(chat_id)` | удалить черновик |
 
 ```python
 await client.read_chat(chat_id)
@@ -213,7 +294,25 @@ await client.send_typing(chat_id, TypingAction.PHOTO)
 | `await create_channel(title)` | создать канал |
 | `await set_chat_title(chat_id, title)` | изменить название |
 | `await set_chat_photo(chat_id, photo)` | изменить аватар (путь, байты или файл) |
-| `await get_members(chat_id, limit=50)` | участники со статусами в сети: `list[ChatMember]` |
+| `await set_chat_description(chat_id, description)` | изменить описание |
+| `await set_chat_options(chat_id, **options)` | изменить настройки, например `COMMENTS=True` или `JOIN_REQUEST=True` |
+| `await set_chat_link(chat_id, link)` | сделать чат публичным с этой ссылкой |
+| `await remove_chat_link(chat_id)` | сделать чат приватным |
+| `await revoke_private_link(chat_id)` | сбросить приватную ссылку |
+| `await transfer_ownership(chat_id, user_id)` | передать права владельца администратору |
+| `await get_members(chat_id, limit=50, member_type=MemberType.MEMBER, query=None)` | участники со статусами в сети: `list[ChatMember]` |
+| `iter_members(chat_id, member_type=..., query=None)` | перебрать всех участников через `async for` |
+| `await set_admin(chat_id, user_id, permissions=None)` | назначить администратора с правами `AdminPermission` |
+| `await remove_admin(chat_id, user_id)` | снять администратора |
+| `await block_members(chat_id, user_ids)` | заблокировать в чате |
+| `await unblock_members(chat_id, user_ids)` | разблокировать в чате |
+| `await accept_join_requests(chat_id, user_ids, show_history=True)` | принять заявки на вступление |
+| `await decline_join_requests(chat_id, user_ids)` | отклонить заявки |
+| `await get_invite_links(chat_id)` | дополнительные ссылки-приглашения: `list[InviteLink]` |
+| `await create_invite_link(chat_id, title=None)` | создать ссылку-приглашение |
+| `await delete_invite_links(chat_id, link_ids)` | удалить ссылки-приглашения |
+| `await get_chat_reactions(chat_id)` | какие реакции разрешены: `ChatReactions` |
+| `await set_chat_reactions(chat_id, enabled=True, limit=None, reactions=None, included=True)` | настроить реакции, `included=False` запрещает перечисленные |
 | `await add_members(chat_id, user_ids, show_history=True)` | добавить участников |
 | `await remove_members(chat_id, user_ids, delete_messages=False)` | удалить участников, при желании вместе с их сообщениями |
 | `await leave_chat(chat_id)` | выйти из чата |
@@ -236,11 +335,17 @@ await client.pin_message(group.id, message.id)
 | `await get_presence(user_ids)` | статусы в сети: `dict[int, Presence]` |
 | `await find_user_by_phone(phone)` | найти пользователя по номеру телефона |
 | `await add_contact(user_id)` | добавить в контакты |
+| `await add_contact_by_phone(phone, first_name=None, last_name=None)` | добавить в контакты по номеру телефона |
 | `await rename_contact(user_id, first_name, last_name="")` | переименовать контакт |
 | `await remove_contact(user_id)` | удалить из контактов |
 | `await block_user(user_id)` | заблокировать пользователя |
 | `await unblock_user(user_id)` | разблокировать пользователя |
-| `await update_profile(first_name=None, last_name=None, description=None)` | изменить имя и описание своего профиля, не переданные поля не меняются |
+| `await get_blocked_users(limit=100, offset=0)` | заблокированные пользователи |
+| `await get_user_photos(user_id, limit=50, offset=0)` | ссылки на фото профиля |
+| `await update_profile(first_name=None, last_name=None, description=None, link=None)` | изменить имя, описание и ссылку своего профиля, не переданные поля не меняются |
+| `await set_profile_photo(photo)` | изменить аватар |
+| `await delete_profile_photo()` | удалить аватар |
+| `await update_settings(**settings)` | изменить настройки аккаунта, например `HIDDEN=True` |
 
 ```python
 user = await client.get_user(user_id)
@@ -263,6 +368,11 @@ def presence_changed(presence: Presence) -> None:
 | `await forward_message(chat_id, from_chat_id, message_id)` | переслать сообщение |
 | `await edit_message(chat_id, message_id, text, ...)` | отредактировать сообщение |
 | `await delete_messages(chat_id, message_ids, for_everyone=True)` | удалить сообщения |
+| `await get_scheduled_messages(chat_id, limit=100)` | отложенные сообщения |
+| `await delete_scheduled_messages(chat_id, message_ids)` | удалить отложенные сообщения |
+| `await send_sticker(chat_id, sticker_id)` | отправить стикер |
+| `await send_contact(chat_id, user_id)` | отправить контакт |
+| `await send_location(chat_id, latitude, longitude)` | отправить геопозицию |
 
 ```python
 message = await client.send_message(chat_id, "Привет!")
@@ -281,6 +391,23 @@ await client.delete_messages(chat_id, [message.id, reply.id])
 | `reply_to` | ID сообщения, на которое отвечаем |
 | `attachments` | вложения, см. [Медиа](#медиа) |
 | `notify` | отправлять ли уведомление собеседникам |
+| `silent` | отправить без звука |
+| `send_at` | отложить отправку: `datetime` или время в мс |
+| `post_id` | ID поста канала, чтобы оставить комментарий |
+| `channel_id` | написать комментарий от имени своего канала |
+
+`send_sticker`, `send_contact`, `send_location` и `send_poll` принимают те же параметры, кроме текста и вложений.
+
+```python
+from datetime import datetime, timedelta
+
+await client.send_message(chat_id, "Напоминание", send_at=datetime.now() + timedelta(hours=1))
+
+comments = await client.get_history(channel_id, post_id=post.id)
+await client.send_message(channel_id, "Отличный пост", post_id=post.id)
+```
+
+Комментарии к постам канала - это сообщения с `post_id`. Этот параметр есть у методов истории, отправки, правки, удаления и реакций.
 
 > [!TIP]
 > Если не передавать `attachments` в `edit_message`, вложения сообщения сохраняются и меняется только текст. Переданный список заменяет вложения целиком, а `attachments=[]` удаляет их.
@@ -292,7 +419,7 @@ await client.delete_messages(chat_id, [message.id, reply.id])
 | `await add_reaction(chat_id, message_id, reaction)` | поставить реакцию-эмодзи, например `"👍"` |
 | `await remove_reaction(chat_id, message_id)` | убрать свою реакцию |
 | `await get_reactions(chat_id, message_ids)` | реакции на сообщения: `dict[int, Reactions]` |
-| `await get_reaction_users(chat_id, message_id, limit=100)` | кто и какую реакцию поставил |
+| `await get_reaction_users(chat_id, message_id, limit=100, reaction=None)` | кто и какую реакцию поставил |
 
 ```python
 reactions = await client.add_reaction(chat_id, message.id, "🔥")
@@ -341,6 +468,7 @@ print(message.html)
 | `<code>`, `<pre>` | моноширинный |
 | `<blockquote>` | цитата |
 | `<a href="...">` | ссылка |
+| `<a href="max://user/ID">` | упоминание пользователя |
 | `<br>` | перенос строки |
 
 Те же функции доступны отдельно: `parse_html(html)` возвращает текст и список `Element`, `to_html(text, elements)` собирает HTML обратно.
@@ -357,6 +485,11 @@ document = await client.upload_file("report.pdf")
 await client.send_message(chat_id, "Фото и видео", attachments=[photo, video])
 ```
 
+```python
+voice = await client.upload_voice("voice.ogg", duration=4.2)
+await client.send_message(chat_id, attachments=[voice])
+```
+
 `upload(file)` сам выбирает фото, видео или файл по расширению.
 
 | Метод | Описание |
@@ -365,8 +498,13 @@ await client.send_message(chat_id, "Фото и видео", attachments=[photo,
 | `await upload_photo(file, name=None)` | загрузить фото |
 | `await upload_video(file, name=None)` | загрузить видео |
 | `await upload_file(file, name=None)` | загрузить файл |
+| `await upload_voice(file, duration, name=None, wave=None)` | загрузить голосовое, `duration` в секундах |
+| `await upload_video_message(file, duration, name=None, wave=None)` | загрузить видеосообщение (кружок) |
 | `await get_attachment_url(chat_id, message_id, attachment)` | ссылка на скачивание вложения |
 | `await get_video_urls(chat_id, message_id, video)` | все качества видео |
+| `await get_audio_urls(chat_id, message_id, audio)` | ссылки на голосовое в разных форматах |
+| `await get_photos(chat_id, message_id, photo_ids)` | получить фото с обновлёнными ссылками |
+| `await transcribe(chat_id, message_id, media, timeout=60.0)` | расшифровать голосовое или видеосообщение в текст |
 | `await download_attachment(chat_id, message_id, attachment, destination=None)` | скачать вложение в память или в файл |
 | `await download(url, destination=None)` | скачать по ссылке |
 
@@ -376,6 +514,111 @@ for attachment in message.attachments:
 ```
 
 Файлы загружаются и скачиваются потоково, поэтому даже большие файлы не загружаются в память целиком.
+
+## Опросы
+
+| Метод | Описание |
+|---|---|
+| `await send_poll(chat_id, title, answers, settings=PollSettings.NONE)` | отправить опрос |
+| `await vote(chat_id, message_id, poll, answer_ids)` | проголосовать |
+| `await retract_vote(chat_id, message_id, poll)` | отозвать голос |
+| `await get_poll(chat_id, message_id, poll_id)` | получить свежие результаты |
+| `await get_poll_voters(chat_id, message_id, poll_id, answer_id, limit=30)` | кто выбрал вариант |
+| `await close_poll(chat_id, message_id, poll)` | завершить свой опрос |
+
+```python
+message = await client.send_poll(
+    chat_id,
+    "Когда встречаемся?",
+    ["Сегодня", "Завтра"],
+    PollSettings.ANONYMOUS | PollSettings.MULTIPLE,
+)
+poll = message.attachments[0]
+poll = await client.vote(chat_id, message.id, poll, [poll.answers[0].id])
+print([(answer.text, answer.votes) for answer in poll.answers])
+```
+
+## Стикеры
+
+| Метод | Описание |
+|---|---|
+| `await search_stickers(query, limit=30, marker=None)` | найти стикеры: `StickerSearch` с их ID |
+| `await search_sticker_sets(query, limit=30, marker=None)` | найти наборы |
+| `await get_stickers(sticker_ids)` | стикеры по ID: `list[Sticker]` |
+| `await get_sticker_sets(set_ids)` | наборы по ID: `list[StickerSet]` |
+| `await get_animated_emoji(emoji_ids)` | анимированные эмодзи по ID |
+| `await get_sticker_sections()` | разделы панели стикеров: `list[StickerSection]` |
+| `await get_section_stickers(section_id, limit=100, marker=None)` | следующая страница раздела |
+| `await add_favorite_sticker(sticker_id)` | добавить стикер в избранное |
+| `await remove_favorite_sticker(sticker_id)` | убрать стикер из избранного |
+| `await add_sticker_set(set_id)` | добавить набор себе |
+| `await remove_sticker_set(set_id)` | удалить набор у себя |
+
+## Папки
+
+| Метод | Описание |
+|---|---|
+| `await get_folders()` | папки по порядку: `list[Folder]` |
+| `await create_folder(title, chat_ids=(), filters=(), excluded_ids=())` | создать папку из чатов и фильтров `FolderFilter` |
+| `await save_folder(folder)` | сохранить изменённую папку |
+| `await reorder_folders(folder_ids)` | изменить порядок |
+| `await delete_folder(folder_id)` | удалить папку |
+
+## Истории
+
+| Метод | Описание |
+|---|---|
+| `await get_stories_feed(limit=15, cursor=None)` | у кого есть истории: `StoriesFeed` |
+| `await get_stories(owner_id, limit=15, marker=0)` | истории пользователя, группы или канала: `list[Story]` |
+| `await upload_story_photo(file, name=None)` | загрузить фото для истории |
+| `await upload_story_video(file, name=None)` | загрузить видео для истории |
+| `await send_story(media, hours=24, contacts_only=False)` | опубликовать историю на 6, 12, 24 или 48 часов |
+| `await delete_stories(story_ids)` | удалить свои истории |
+| `await read_story(owner_id, story_id)` | отметить просмотренной |
+| `await react_story(owner_id, story_id, reaction)` | поставить реакцию, `None` убирает её |
+| `await get_story_viewers(story_id, reacted_only=False)` | кто посмотрел вашу историю |
+
+## Боты и звонки
+
+| Метод | Описание |
+|---|---|
+| `await start_bot(bot_id, payload=None)` | запустить бота |
+| `await stop_bot(bot_id)` | остановить бота |
+| `await press_button(chat_id, keyboard, button)` | нажать кнопку под сообщением бота |
+| `await get_bot_commands(bot_id)` | команды бота |
+| `await get_chat_bot_commands(chat_id)` | команды ботов в чате |
+| `await get_web_app_url(bot_id, chat_id=None, start_param=None)` | ссылка на мини-приложение бота |
+| `await get_calls()` | история звонков: `list[Call]` |
+| `await delete_calls(call_ids=None)` | удалить звонки из истории, без аргументов - все |
+
+```python
+keyboard = next(item for item in message.attachments if isinstance(item, KeyboardAttachment))
+await client.press_button(message.chat_id, keyboard, keyboard.buttons[0][0])
+```
+
+Звонить и отвечать на звонки библиотека не умеет.
+
+## Сессии и пароль
+
+| Метод | Описание |
+|---|---|
+| `await get_sessions()` | активные сессии аккаунта: `list[Session]` |
+| `await terminate_other_sessions()` | завершить все сессии, кроме текущей |
+| `await approve_qr(link)` | подтвердить вход на другом устройстве по ссылке из его QR-кода |
+| `await logout()` | выйти из аккаунта, токен перестанет действовать |
+| `await get_two_factor()` | включён ли пароль, подсказка и почта: `TwoFactor` |
+| `await set_password(password, hint=None, email=None, get_email_code=None)` | включить пароль, `get_email_code` - корутина, которая вернёт код из письма |
+| `await change_password(password, new_password, hint=None)` | сменить пароль |
+| `await remove_password(password)` | отключить пароль |
+
+## Жалобы
+
+| Метод | Описание |
+|---|---|
+| `await get_report_reasons(target)` | причины жалоб для `ReportTarget`: `list[ReportReason]` |
+| `await report_messages(chat_id, message_ids, reason_id)` | пожаловаться на сообщения |
+| `await report_chat(chat_id, reason_id)` | пожаловаться на группу или канал |
+| `await report_user(user_id, reason_id)` | пожаловаться на пользователя или бота |
 
 ## Режим призрака
 
@@ -432,6 +675,9 @@ config = Config(
 | `ConnectionClosedError` | запрос отправлен без соединения или соединение оборвалось |
 | `InvalidResponseError` | ответ сервера не того формата |
 | `UploadError` | не удалось загрузить медиа |
+| `PasswordRequiredError` | для входа нужен пароль, в `challenge` подсказка |
+| `RegistrationRequiredError` | аккаунта с этим номером нет |
+| `LoginExpiredError` | QR-код или время на звонок истекли |
 
 ```python
 from aiomaxuser import ServerError, SessionExpiredError
@@ -446,7 +692,7 @@ except ServerError as error:
 
 ## Логи
 
-Библиотека пишет логи через стандартный модуль `logging` в логгеры `aiomaxuser`, `aiomaxuser.transport`, `aiomaxuser.media` и `aiomaxuser.versions`. На уровне `DEBUG` транспорт пишет все кадры WebSocket в обе стороны (токен скрывается).
+Библиотека пишет логи через стандартный модуль `logging` в логгеры `aiomaxuser`, `aiomaxuser.transport`, `aiomaxuser.media` и `aiomaxuser.versions`. На уровне `DEBUG` транспорт пишет все кадры WebSocket в обе стороны (токены, коды, пароли и номера скрываются).
 
 ```python
 import logging
@@ -470,17 +716,20 @@ logging.getLogger("aiomaxuser.transport").setLevel(logging.DEBUG)
 | `reply_to`, `forwarded` | сообщение, на которое ответили, или пересланное сообщение |
 | `link` | связь с другим сообщением (`MessageLink`) |
 | `reactions` | реакции (`Reactions`) |
+| `views`, `forwards`, `comments_count` | просмотры, пересылки и комментарии поста |
+| `scheduled_time`, `scheduled_date` | когда отправится отложенное сообщение |
+| `post_id` | ID поста, если это комментарий |
 | `cid`, `type`, `raw` | служебные поля и исходные данные |
 
-**`Chat`** - `id`, `type` (`ChatType.DIALOG`, `CHAT`, `CHANNEL`), `title`, `status`, `owner_id`, `participants`, `participants_count`, `admin_ids`, `icon_url`, `link`, `created`, `modified`, `join_time`, `last_message`, `pinned_message`, `is_dialog`, `companion_id(my_id)`.
+**`Chat`** - `id`, `type` (`ChatType.DIALOG`, `CHAT`, `CHANNEL`), `title`, `status`, `owner_id`, `participants`, `participants_count`, `admin_ids`, `icon_url`, `link`, `created`, `modified`, `join_time`, `last_message`, `pinned_message`, `unread_count`, `marked_unread`, `is_unread`, `description`, `access`, `admins`, `options`, `messages_count`, `blocked_count`, `join_requests_count`, `invited_by`, `has_bots`, `is_dialog`, `companion_id(my_id)`.
 
-**`User`** - `id`, `first_name`, `last_name`, `full_name`, `phone`, `description`, `link`, `photo_url`, `photo_id`, `account_status`, `update_time`, `options`. **`Profile`** - то же для своего аккаунта и `profile_options`.
+**`User`** - `id`, `first_name`, `last_name`, `full_name`, `phone`, `description`, `link`, `photo_url`, `photo_id`, `account_status`, `update_time`, `options`, `is_contact`, `is_bot`, `is_blocked`. **`Profile`** - то же для своего аккаунта, `profile_options` и `has_password`.
 
 **`Presence`** - `user_id`, `status`, `online`, `seen`, `last_seen`.
 
 **`Reactions`** - `counters` (реакция → количество), `total`, `my_reaction`. **`ReactionUser`** - `user_id`, `reaction`.
 
-**`ChatMember`** - `user`, `presence`, `read_mark`. **`MessageViews`** - `views`, `forwards`. **`ResolvedLink`** - `chat`, `user`.
+**`ChatMember`** - `user`, `presence`, `read_mark`. **`MessageViews`** - `views`, `forwards`. **`ResolvedLink`** - `chat`, `user`, `message`, `sticker_set`, `start_payload`.
 
 **`MessageSearch`** - `results` (список `FoundMessage` с полями `message` и `highlights`), `total`, `marker`, `has_more`. **`GlobalSearch`** - `chats`, `users`.
 
@@ -488,12 +737,19 @@ logging.getLogger("aiomaxuser.transport").setLevel(logging.DEBUG)
 
 | Класс | Поля |
 |---|---|
-| `PhotoAttachment` | `photo_id`, `token`, `base_url`, `url`, `width`, `height`, `preview_data` |
-| `VideoAttachment` | `video_id`, `token`, `duration`, `width`, `height`, `thumbnail`, `preview_data` |
+| `PhotoAttachment` | `photo_id`, `token`, `base_url`, `url`, `width`, `height`, `preview_data`, `thumbhash`, `is_gif`, `mp4_url` |
+| `VideoAttachment` | `video_id`, `token`, `duration`, `width`, `height`, `thumbnail`, `preview_data`, `thumbhash`, `is_message`, `wave` |
 | `FileAttachment` | `file_id`, `name`, `size`, `token` |
-| `AudioAttachment` | `audio_id`, `url`, `token`, `duration`, `transcription_status` |
-| `StickerAttachment` | `sticker_id`, `url`, `width`, `height` |
-| `ControlAttachment` | `event`, `user_id`, `user_ids` - системные события чата |
+| `AudioAttachment` | `audio_id`, `url`, `token`, `duration`, `transcription_status`, `wave` |
+| `StickerAttachment` | `sticker_id`, `url`, `width`, `height`, `set_id`, `lottie_url`, `video_url`, `tags` |
+| `ControlAttachment` | `event`, `user_id`, `user_ids`, `title` - системные события чата |
+| `ContactAttachment` | `contact_id`, `first_name`, `last_name`, `phone`, `photo_url`, `vcard` |
+| `LocationAttachment` | `latitude`, `longitude`, `zoom`, `live_period` |
+| `LinkAttachment` | `share_id`, `url`, `title`, `description`, `host`, `image` |
+| `PollAttachment` | `poll_id`, `title`, `answers`, `settings`, `total`, `voter_ids`, `is_closed` |
+| `KeyboardAttachment` | `callback_id`, `buttons` - ряды кнопок `Button` с полями `type`, `text`, `url`, `payload` |
+| `CallAttachment` | `conversation_id`, `call_type`, `hangup_type`, `duration`, `join_link`, `user_ids` |
+| `StoryReplyAttachment` | `story_id`, `owner_id`, `preview_url` |
 
 У всех моделей есть поле `raw` с исходными данными от сервера.
 
@@ -503,9 +759,11 @@ logging.getLogger("aiomaxuser.transport").setLevel(logging.DEBUG)
 
 | Пример | Что делает |
 |---|---|
+| [`login.py`](../../examples/login.py) | вход по QR-коду и вывод данных сессии, нужен пакет `qrcode` |
 | [`basic_usage.py`](../../examples/basic_usage.py) | вход, список чатов и вывод новых сообщений |
-| [`echo_bot.py`](../../examples/echo_bot.py) | отвечает на сообщения их же текстом, читая чат и показывая «печатает...» |
-| [`send_media.py`](../../examples/send_media.py) | отправляет файлы в «Избранное» |
+| [`unread_chats.py`](../../examples/unread_chats.py) | выводит все непрочитанные чаты |
+| [`echo_bot.py`](../../examples/echo_bot.py) | отвечает на сообщения их же текстом, читая чат и показывая "печатает..." |
+| [`send_media.py`](../../examples/send_media.py) | отправляет файлы в "Избранное" |
 | [`export_history.py`](../../examples/export_history.py) | сохраняет историю чата в JSON |
 | [`search_and_react.py`](../../examples/search_and_react.py) | ищет сообщения в чате и ставит на них реакцию |
 | [`create_group.py`](../../examples/create_group.py) | создаёт группу, закрепляет приветствие и выводит участников |
@@ -529,21 +787,31 @@ logging.getLogger("aiomaxuser.transport").setLevel(logging.DEBUG)
 ```
 ├── aiomaxuser/
 │   ├── api/
+│   │   ├── bots.py        - боты и кнопки
+│   │   ├── calls.py       - история звонков
 │   │   ├── chats.py       - чаты, прочтение, закрепы, уведомления и ссылки
 │   │   ├── contacts.py    - пользователи, статусы, контакты и профиль
+│   │   ├── folders.py     - папки
 │   │   ├── groups.py      - группы и каналы
 │   │   ├── media.py       - загрузка и скачивание медиа
 │   │   ├── messages.py    - история, отправка, правка, удаление
+│   │   ├── polls.py       - опросы
 │   │   ├── reactions.py   - реакции
-│   │   └── search.py      - поиск
+│   │   ├── reports.py     - жалобы
+│   │   ├── search.py      - поиск
+│   │   ├── sessions.py    - сессии и пароль
+│   │   ├── stickers.py    - стикеры
+│   │   └── stories.py     - истории
 │   ├── transport/
 │   │   ├── connection.py  - WebSocket, запросы, пинги
 │   │   └── protocol.py    - бинарный протокол MAX (MessagePack, LZ4)
 │   ├── types/             - модели данных
-│   ├── client.py          - клиент, события, переподключение
+│   ├── auth.py            - вход в аккаунт
+│   ├── client.py          - клиент и переподключение
 │   ├── config.py          - настройки
 │   ├── enums.py           - перечисления
 │   ├── errors.py          - исключения
+│   ├── events.py          - обработка событий
 │   ├── formatting.py      - HTML-форматирование
 │   └── versions.py        - автообновление версии MAX
 ├── examples/              - примеры
