@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Dict, Iterable, List
+from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional
 
 from ..enums import Opcode
 from ..transport import Int64
@@ -11,30 +11,65 @@ if TYPE_CHECKING:
 
 
 class ReactionsMixin:
-    async def add_reaction(self: "Client", chat_id: int, message_id: int, reaction: str) -> Reactions:
-        payload = await self._request(
-            Opcode.ADD_REACTION,
-            {"chatId": Int64(chat_id), "messageId": Int64(message_id), "reaction": {"reactionType": "EMOJI", "id": reaction}},
-        )
+    async def add_reaction(
+        self: "Client",
+        chat_id: int,
+        message_id: int,
+        reaction: str,
+        *,
+        post_id: Optional[int] = None,
+    ) -> Reactions:
+        request: Dict[str, Any] = {
+            "chatId": Int64(chat_id),
+            "messageId": Int64(message_id),
+            "reaction": {"reactionType": "EMOJI", "id": reaction},
+        }
+        if post_id is not None:
+            request["postId"] = Int64(post_id)
+        payload = await self._request(Opcode.ADD_REACTION, request)
         return Reactions.parse(payload.get("reactionInfo"))
 
-    async def remove_reaction(self: "Client", chat_id: int, message_id: int) -> Reactions:
-        payload = await self._request(Opcode.REMOVE_REACTION, {"chatId": Int64(chat_id), "messageId": Int64(message_id)})
+    async def remove_reaction(
+        self: "Client",
+        chat_id: int,
+        message_id: int,
+        *,
+        post_id: Optional[int] = None,
+    ) -> Reactions:
+        request: Dict[str, Any] = {"chatId": Int64(chat_id), "messageId": Int64(message_id)}
+        if post_id is not None:
+            request["postId"] = Int64(post_id)
+        payload = await self._request(Opcode.REMOVE_REACTION, request)
         return Reactions.parse(payload.get("reactionInfo"))
 
-    async def get_reactions(self: "Client", chat_id: int, message_ids: Iterable[int]) -> Dict[int, Reactions]:
-        payload = await self._request(
-            Opcode.GET_REACTIONS,
-            {"chatId": Int64(chat_id), "messageIds": [Int64(message_id) for message_id in message_ids]},
-        )
+    async def get_reactions(
+        self: "Client",
+        chat_id: int,
+        message_ids: Iterable[int],
+        *,
+        post_id: Optional[int] = None,
+    ) -> Dict[int, Reactions]:
+        request: Dict[str, Any] = {
+            "chatId": Int64(chat_id),
+            "messageIds": [Int64(message_id) for message_id in message_ids],
+        }
+        if post_id is not None:
+            request["postId"] = Int64(post_id)
+        payload = await self._request(Opcode.GET_REACTIONS, request)
         reactions = payload.get("messagesReactions")
         if not isinstance(reactions, dict):
             return {}
         return {int(message_id): Reactions.parse(data) for message_id, data in reactions.items()}
 
-    async def get_reaction_users(self: "Client", chat_id: int, message_id: int, limit: int = 100) -> List[ReactionUser]:
-        payload = await self._request(
-            Opcode.GET_REACTION_USERS,
-            {"chatId": Int64(chat_id), "messageId": Int64(message_id), "count": limit},
-        )
+    async def get_reaction_users(
+        self: "Client",
+        chat_id: int,
+        message_id: int,
+        limit: int = 100,
+        reaction: Optional[str] = None,
+    ) -> List[ReactionUser]:
+        request: Dict[str, Any] = {"chatId": Int64(chat_id), "messageId": Int64(message_id), "count": limit}
+        if reaction:
+            request["reaction"] = reaction
+        payload = await self._request(Opcode.GET_REACTION_USERS, request)
         return [ReactionUser.parse(data) for data in payload.get("reactions") or []]
