@@ -3,9 +3,27 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
-from ..enums import ChatType
-from ._utils import as_dict, as_int, as_list, as_optional_int, as_optional_str, as_str
+from ..enums import AdminPermission, ChatType
+from ._utils import as_dict, as_ids, as_int, as_optional_int, as_optional_str, as_str
 from .message import Message
+
+
+@dataclass
+class ChatAdmin:
+    user_id: int
+    permissions: AdminPermission = AdminPermission.NONE
+    inviter_id: Optional[int] = None
+    alias: Optional[str] = None
+
+    @classmethod
+    def parse(cls, data: Any) -> "ChatAdmin":
+        data = as_dict(data)
+        return cls(
+            user_id=as_int(data.get("id")),
+            permissions=AdminPermission(as_int(data.get("permissions"))),
+            inviter_id=as_optional_int(data.get("inviterId")),
+            alias=as_optional_str(data.get("alias")),
+        )
 
 
 @dataclass
@@ -25,11 +43,26 @@ class Chat:
     join_time: Optional[int] = None
     last_message: Optional[Message] = None
     pinned_message: Optional[Message] = None
+    unread_count: int = 0
+    marked_unread: bool = False
+    description: Optional[str] = None
+    access: str = ""
+    admins: Dict[int, ChatAdmin] = field(default_factory=dict)
+    options: Dict[str, bool] = field(default_factory=dict)
+    messages_count: int = 0
+    blocked_count: int = 0
+    join_requests_count: int = 0
+    invited_by: Optional[int] = None
+    has_bots: bool = False
     raw: Dict[str, Any] = field(default_factory=dict, repr=False)
 
     @property
     def is_dialog(self) -> bool:
         return self.type == ChatType.DIALOG
+
+    @property
+    def is_unread(self) -> bool:
+        return self.marked_unread or self.unread_count > 0
 
     def companion_id(self, my_id: int) -> Optional[int]:
         if not self.is_dialog:
@@ -51,7 +84,7 @@ class Chat:
             owner_id=as_optional_int(data.get("owner")),
             participants=participants,
             participants_count=as_int(data.get("participantsCount")) or len(participants),
-            admin_ids=[as_int(user_id) for user_id in as_list(data.get("admins"))],
+            admin_ids=as_ids(data.get("admins")),
             icon_url=as_optional_str(data.get("baseIconUrl")),
             link=as_optional_str(data.get("link")),
             created=as_optional_int(data.get("created")),
@@ -59,5 +92,16 @@ class Chat:
             join_time=as_optional_int(data.get("joinTime")),
             last_message=Message.parse(last_message, chat_id) if isinstance(last_message, dict) else None,
             pinned_message=Message.parse(pinned_message, chat_id) if isinstance(pinned_message, dict) else None,
+            unread_count=as_int(data.get("newMessages")),
+            marked_unread=bool(data.get("markedAsUnread")),
+            description=as_optional_str(data.get("description")),
+            access=as_str(data.get("access")),
+            admins={as_int(user_id): ChatAdmin.parse(admin) for user_id, admin in as_dict(data.get("adminParticipants")).items()},
+            options={name: bool(value) for name, value in as_dict(data.get("options")).items()},
+            messages_count=as_int(data.get("messagesCount")),
+            blocked_count=as_int(data.get("blockedParticipantsCount")),
+            join_requests_count=as_int(data.get("pendingJoinRequestsCount")),
+            invited_by=as_optional_int(data.get("invitedBy")),
+            has_bots=bool(data.get("hasBots")),
             raw=data,
         )

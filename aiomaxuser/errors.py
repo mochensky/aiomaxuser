@@ -1,6 +1,9 @@
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any, Optional
+
+if TYPE_CHECKING:
+    from .types import PasswordChallenge
 
 SESSION_ERROR_CODES = frozenset({"login.token", "login.blocked", "login.flood", "user.not.found"})
 
@@ -45,4 +48,20 @@ class ServerError(MaxUserApiError):
 
 
 class SessionExpiredError(ServerError):
+    pass
+
+
+class PasswordRequiredError(MaxUserApiError):
+    def __init__(self, challenge: "PasswordChallenge") -> None:
+        self.challenge = challenge
+        super().__init__("the account is protected with a password")
+
+
+class RegistrationRequiredError(MaxUserApiError):
+    def __init__(self, token: str) -> None:
+        self.token = token
+        super().__init__("there is no account with this phone number")
+
+
+class LoginExpiredError(MaxUserApiError):
     pass

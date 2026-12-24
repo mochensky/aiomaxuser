@@ -25,6 +25,5 @@ class Presence:
     @classmethod
     def parse(cls, user_id: int, data: Any) -> "Presence":
         data = as_dict(data)
-        status = PresenceStatus.ONLINE if as_int(data.get("status")) == PresenceStatus.ONLINE else PresenceStatus.OFFLINE
         seen = as_int(data.get("seen")) or None
-        return cls(user_id=user_id, status=status, seen=seen)
+        return cls(user_id=user_id, status=PresenceStatus(as_int(data.get("status"))), seen=seen)

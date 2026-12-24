@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from ..enums import ElementType, MessageStatus
+from ..transport.protocol import Int64
 from ._utils import as_dict, as_int, as_list, as_optional_int, as_optional_str, as_str, to_datetime
 from .attachments import Attachment
 from .reactions import Reactions
@@ -16,6 +17,8 @@ class Element:
     start: int
     length: int
     url: Optional[str] = None
+    entity_id: Optional[int] = None
+    entity_name: Optional[str] = None
     attributes: Dict[str, Any] = field(default_factory=dict, repr=False)
 
     @property
@@ -31,13 +34,21 @@ class Element:
             start=as_int(data.get("from")),
             length=as_int(data.get("length")),
             url=as_optional_str(attributes.get("url")),
+            entity_id=as_optional_int(data.get("entityId")),
+            entity_name=as_optional_str(data.get("entityName")),
             attributes=attributes,
         )
 
     def to_request(self) -> Dict[str, Any]:
         element: Dict[str, Any] = {"type": self.type.value}
+        if self.entity_id is not None:
+            element["entityId"] = Int64(self.entity_id)
+        if self.entity_name is not None:
+            element["entityName"] = self.entity_name
         if self.type == ElementType.LINK:
             element["attributes"] = {"url": self.url or ""}
+        elif self.attributes:
+            element["attributes"] = self.attributes
         element["from"] = self.start
         element["length"] = self.length
         return element
@@ -89,6 +100,11 @@ class Message:
     cid: Optional[int] = None
     link: Optional[MessageLink] = None
     reactions: Reactions = field(default_factory=Reactions)
+    views: Optional[int] = None
+    forwards: Optional[int] = None
+    comments_count: Optional[int] = None
+    scheduled_time: Optional[int] = None
+    post_id: Optional[int] = None
     raw: Dict[str, Any] = field(default_factory=dict, repr=False)
 
     @property
@@ -98,6 +114,10 @@ class Message:
     @property
     def edit_date(self) -> Optional[datetime]:
         return to_datetime(self.update_time)
+
+    @property
+    def scheduled_date(self) -> Optional[datetime]:
+        return to_datetime(self.scheduled_time)
 
     @property
     def is_edited(self) -> bool:
@@ -122,9 +142,11 @@ class Message:
         return self.link.message if self.link and self.link.type == "FORWARD" else None
 
     @classmethod
-    def parse(cls, data: Any, chat_id: int) -> "Message":
+    def parse(cls, data: Any, chat_id: int, post_id: Optional[int] = None) -> "Message":
         data = as_dict(data)
         link = data.get("link")
+        stats = as_dict(data.get("stats"))
+        comments = as_dict(data.get("commentsInfo"))
         return cls(
             id=as_int(data.get("id")),
             chat_id=chat_id,
@@ -139,5 +161,10 @@ class Message:
             cid=as_optional_int(data.get("cid")),
             link=MessageLink.parse(link, chat_id) if isinstance(link, dict) else None,
             reactions=Reactions.parse(data.get("reactionInfo")),
+            views=as_optional_int(stats.get("views")),
+            forwards=as_optional_int(stats.get("forwards")),
+            comments_count=as_optional_int(comments.get("totalCount")),
+            scheduled_time=as_optional_int(as_dict(data.get("delayedAttributes")).get("timeToFire")),
+            post_id=post_id,
             raw=data,
         )

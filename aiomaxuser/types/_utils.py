@@ -39,6 +39,14 @@ def as_optional_str(value: Any) -> Optional[str]:
     return value if isinstance(value, str) and value else None
 
 
+def as_optional_bytes(value: Any) -> Optional[bytes]:
+    return value if isinstance(value, bytes) and value else None
+
+
+def as_ids(value: Any) -> List[int]:
+    return [as_int(item) for item in as_list(value)]
+
+
 def to_datetime(milliseconds: Optional[int]) -> Optional[datetime]:
     if not milliseconds:
         return None

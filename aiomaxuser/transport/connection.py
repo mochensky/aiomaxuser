@@ -16,6 +16,23 @@ from .protocol import CMD_ERROR, CMD_REQUEST, CMD_RESPONSE, MAX_SEQ, Frame, Int6
 WEBSOCKET_URL = "wss://api.oneme.ru/websocket"
 ORIGIN = "https://web.max.ru"
 PROTOCOL_ERROR_PREFIX = "proto."
+HIDDEN_PAYLOADS = frozenset({Opcode.GET_CAPTCHA})
+HIDDEN_KEYS = frozenset(
+    {
+        "token",
+        "deviceid",
+        "password",
+        "verifycode",
+        "captchatoken",
+        "trackid",
+        "qrlink",
+        "phone",
+        "callnumber",
+        "identifier",
+        "email",
+        "hint",
+    }
+)
 
 logger = logging.getLogger("aiomaxuser.transport")
 
@@ -24,7 +41,7 @@ CloseHandler = Callable[[str], Awaitable[None]]
 
 
 def _redact(value: Any, key: str = "") -> Any:
-    if key.lower() == "token":
+    if key.lower() in HIDDEN_KEYS and value is not None and not isinstance(value, (dict, list)):
         return "<hidden>"
     if isinstance(value, dict):
         return {k: _redact(v, str(k)) for k, v in value.items()}
@@ -33,6 +50,11 @@ def _redact(value: Any, key: str = "") -> Any:
     if isinstance(value, bytes):
         return f"<{len(value)} bytes>"
     return value
+
+
+def _describe(frame: Frame) -> str:
+    payload = "<hidden>" if frame.opcode in HIDDEN_PAYLOADS and frame.payload else _redact(frame.payload)
+    return f"cmd={frame.cmd} seq={frame.seq} opcode={frame.opcode} {payload}"
 
 
 class Connection:
@@ -48,6 +70,7 @@ class Connection:
         self._last_received = 0.0
         self._active_until = 0.0
         self._closing = False
+        self._session_id = int(time.time() * 1000)
 
     @property
     def connected(self) -> bool:
@@ -87,6 +110,16 @@ class Connection:
         self._tasks = [asyncio.create_task(self._receive_loop()), asyncio.create_task(self._ping_loop())]
         logger.info("Connected to %s", WEBSOCKET_URL)
 
+    async def init(self) -> None:
+        await self.request(
+            Opcode.INIT,
+            {
+                "userAgent": self._config.user_agent.to_request(),
+                "deviceId": self._config.device_id,
+                "clientSessionId": Int64(self._session_id),
+            },
+        )
+
     async def close(self, reason: str = "closed by client") -> None:
         if self._closing:
             return
@@ -118,7 +151,7 @@ class Connection:
         if self._websocket is None or self._closing:
             raise ConnectionClosedError("not connected")
         if logger.isEnabledFor(logging.DEBUG):
-            logger.debug("↑ cmd=%d seq=%d opcode=%d %s", frame.cmd, frame.seq, frame.opcode, _redact(frame.payload))
+            logger.debug("↑ %s", _describe(frame))
         try:
             await self._websocket.send(encode_frame(frame))
         except ConnectionClosed as error:
@@ -157,6 +190,11 @@ class Connection:
         elif frame.opcode == Opcode.ON_MESSAGE and isinstance(frame.payload, dict):
             message = frame.payload.get("message") or {}
             payload = {"chatId": Int64(frame.payload.get("chatId", 0)), "messageId": Int64(message.get("id", 0))}
+        elif frame.opcode == Opcode.ON_CALL and isinstance(frame.payload, dict):
+            payload = {
+                "callerId": Int64(frame.payload.get("callerId", 0)),
+                "conversationId": frame.payload.get("conversationId"),
+            }
         else:
             return
         await self._write(Frame(CMD_RESPONSE, frame.seq, frame.opcode, payload))
@@ -174,7 +212,7 @@ class Connection:
                     continue
                 self._last_received = time.monotonic()
                 if logger.isEnabledFor(logging.DEBUG):
-                    logger.debug("↓ cmd=%d seq=%d opcode=%d %s", frame.cmd, frame.seq, frame.opcode, _redact(frame.payload))
+                    logger.debug("↓ %s", _describe(frame))
 
                 if frame.cmd in (CMD_RESPONSE, CMD_ERROR):
                     future = self._futures.get(frame.seq)

@@ -38,3 +38,9 @@ class MessageSearch:
 class GlobalSearch:
     chats: List[Chat] = field(default_factory=list)
     users: List[User] = field(default_factory=list)
+
+
+@dataclass
+class ChatMedia:
+    messages: List[Message] = field(default_factory=list)
+    total: int = 0

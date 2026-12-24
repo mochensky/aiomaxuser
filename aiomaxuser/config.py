@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Any, Dict, Optional
 
 DEFAULT_USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -19,9 +19,24 @@ class UserAgent:
     device_locale: str = "ru"
     os_version: str = "Windows"
     device_name: str = "Yandex Browser 26.11.2.1267"
-    app_version: str = "26.12.2"
+    app_version: str = "26.12.9"
     screen: str = "1080x1920 1.0x"
     timezone: str = "Europe/Moscow"
+
+    def to_request(self) -> Dict[str, Any]:
+        return {
+            "deviceType": "WEB",
+            "pushDeviceType": "WEBPUSH",
+            "locale": self.locale,
+            "deviceLocale": self.device_locale,
+            "osVersion": self.os_version,
+            "deviceName": self.device_name,
+            "headerUserAgent": self.user_agent,
+            "isPwa": False,
+            "appVersion": self.app_version,
+            "screen": self.screen,
+            "timezone": self.timezone,
+        }
 
 
 @dataclass
