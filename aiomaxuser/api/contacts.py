@@ -8,12 +8,30 @@ from ..types import Presence, Profile, User
 
 if TYPE_CHECKING:
     from ..client import Client
+    from .media import FileInput
 
 
 class ContactsMixin:
     async def get_users(self: "Client", user_ids: Iterable[int]) -> List[User]:
         payload = await self._request(Opcode.GET_CONTACTS, {"contactIds": [Int64(user_id) for user_id in user_ids]})
+        users = [User.parse(data) for data in payload.get("contacts") or []]
+        for user in users:
+            self.users[user.id] = user
+        return users
+
+    async def get_blocked_users(self: "Client", limit: int = 100, offset: int = 0) -> List[User]:
+        payload = await self._request(
+            Opcode.GET_CONTACTS_BY_STATUS,
+            {"status": "BLOCKED", "count": limit, "from": offset},
+        )
         return [User.parse(data) for data in payload.get("contacts") or []]
+
+    async def get_user_photos(self: "Client", user_id: int, limit: int = 50, offset: int = 0) -> List[str]:
+        payload = await self._request(
+            Opcode.GET_CONTACT_PHOTOS,
+            {"contactId": Int64(user_id), "from": offset, "count": limit},
+        )
+        return [url for url in payload.get("urls") or [] if isinstance(url, str)]
 
     async def get_user(self: "Client", user_id: int) -> Optional[User]:
         users = await self.get_users([user_id])
@@ -32,7 +50,27 @@ class ContactsMixin:
         return User.parse(contact) if isinstance(contact, dict) else None
 
     async def _update_contact(self: "Client", user_id: int, action: str, **fields: Any) -> Dict[str, Any]:
-        return await self._request(Opcode.UPDATE_CONTACT, {"contactId": Int64(user_id), "action": action, **fields})
+        payload = await self._request(Opcode.UPDATE_CONTACT, {"contactId": Int64(user_id), "action": action, **fields})
+        if isinstance(payload.get("contact"), dict):
+            user = User.parse(payload["contact"])
+            self.users[user.id] = user
+        return payload
+
+    async def add_contact_by_phone(
+        self: "Client",
+        phone: Union[str, int],
+        first_name: Optional[str] = None,
+        last_name: Optional[str] = None,
+    ) -> User:
+        request: Dict[str, Any] = {"phone": str(phone)}
+        if first_name:
+            request["firstName"] = first_name
+        if last_name:
+            request["lastName"] = last_name
+        payload = await self._request(Opcode.ADD_CONTACT_BY_PHONE, request)
+        user = User.parse(payload.get("contact"))
+        self.users[user.id] = user
+        return user
 
     async def add_contact(self: "Client", user_id: int) -> User:
         payload = await self._update_contact(user_id, "ADD")
@@ -59,6 +97,7 @@ class ContactsMixin:
         first_name: Optional[str] = None,
         last_name: Optional[str] = None,
         description: Optional[str] = None,
+        link: Optional[str] = None,
     ) -> Profile:
         me = self.me
         request: Dict[str, Any] = {
@@ -66,6 +105,36 @@ class ContactsMixin:
             "lastName": (last_name if last_name is not None else (me.last_name if me else "")) or None,
             "description": description if description is not None else (me.description if me else None),
         }
+        if link is not None:
+            request["link"] = link
+        return await self._update_profile(request)
+
+    async def _update_profile(self: "Client", request: Dict[str, Any]) -> Profile:
         payload = await self._request(Opcode.UPDATE_PROFILE, request)
         self.me = Profile.parse(payload.get("profile"))
         return self.me
+
+    async def set_profile_photo(self: "Client", photo: "FileInput") -> Profile:
+        uploaded = await self._upload_photo(photo, None, profile=True)
+        me = self.me
+        return await self._update_profile(
+            {
+                "firstName": me.first_name if me else "",
+                "lastName": (me.last_name if me else "") or None,
+                "description": me.description if me else None,
+                "photoToken": uploaded.token,
+                "avatarType": "USER_AVATAR",
+            }
+        )
+
+    async def delete_profile_photo(self: "Client") -> None:
+        if self.me is None or not self.me.photo_id:
+            return
+        payload = await self._request(Opcode.REMOVE_PROFILE_PHOTO, {"photoId": Int64(self.me.photo_id)})
+        self.me = Profile.parse(payload.get("profile"))
+
+    async def update_settings(self: "Client", **settings: Any) -> Dict[str, Any]:
+        payload = await self._request(Opcode.UPDATE_SETTINGS, {"settings": {"user": settings}})
+        self.settings.update(settings)
+        self._update_settings(payload)
+        return self.settings
