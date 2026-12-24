@@ -7,12 +7,29 @@ import time
 from collections import defaultdict
 from typing import Any, Callable, Dict, List, Optional, TypeVar
 
-from .api import ChatsMixin, ContactsMixin, GroupsMixin, MediaMixin, MessagesMixin, ReactionsMixin, SearchMixin
+from .api import (
+    BotsMixin,
+    CallsMixin,
+    ChatsMixin,
+    ContactsMixin,
+    FoldersMixin,
+    GroupsMixin,
+    MediaMixin,
+    MessagesMixin,
+    PollsMixin,
+    ReactionsMixin,
+    ReportsMixin,
+    SearchMixin,
+    SessionsMixin,
+    StickersMixin,
+    StoriesMixin,
+)
 from .config import Config
-from .enums import MessageStatus, Opcode
-from .errors import SessionExpiredError
-from .transport import Connection, Frame, Int64
-from .types import Chat, Message, Presence, Profile
+from .enums import Opcode
+from .errors import ConnectionClosedError, SessionExpiredError
+from .events import EventsMixin
+from .transport import Connection, Frame
+from .types import Chat, Profile, User
 from .versions import update_app_version
 
 logger = logging.getLogger("aiomaxuser")
@@ -20,16 +37,36 @@ logger = logging.getLogger("aiomaxuser")
 Handler = TypeVar("Handler", bound=Callable[..., Any])
 
 
-class Client(ChatsMixin, GroupsMixin, ContactsMixin, MessagesMixin, ReactionsMixin, SearchMixin, MediaMixin):
+class Client(
+    EventsMixin,
+    ChatsMixin,
+    GroupsMixin,
+    ContactsMixin,
+    SessionsMixin,
+    MessagesMixin,
+    ReactionsMixin,
+    PollsMixin,
+    StickersMixin,
+    FoldersMixin,
+    StoriesMixin,
+    BotsMixin,
+    CallsMixin,
+    ReportsMixin,
+    SearchMixin,
+    MediaMixin,
+):
     def __init__(self, config: Config) -> None:
         self.config = config
         self.me: Optional[Profile] = None
         self.chats: Dict[int, Chat] = {}
+        self.users: Dict[int, User] = {}
+        self.settings: Dict[str, Any] = {}
         self._connection = Connection(config, self._handle_frame, self._handle_close)
         self._handlers: Dict[str, List[Callable[..., Any]]] = defaultdict(list)
-        self._session_id = int(time.time() * 1000)
         self._time_offset = 0
         self._last_cid = 0
+        self._chats_marker = 0
+        self._all_chats_loaded = False
         self._attach_waiters: Dict[str, "asyncio.Future[None]"] = {}
         self._version_checked = False
         self._running = False
@@ -46,6 +83,15 @@ class Client(ChatsMixin, GroupsMixin, ContactsMixin, MessagesMixin, ReactionsMix
     @property
     def connected(self) -> bool:
         return self._connection.connected
+
+    @property
+    def contacts(self) -> List[User]:
+        return [user for user in self.users.values() if user.is_contact]
+
+    def dialog_id(self, user_id: int) -> int:
+        if self.me is None:
+            raise ConnectionClosedError("not connected")
+        return self.me.id ^ user_id
 
     @property
     def server_time(self) -> int:
@@ -102,6 +148,51 @@ class Client(ChatsMixin, GroupsMixin, ContactsMixin, MessagesMixin, ReactionsMix
     def on_message_delete(self, handler: Handler) -> Handler:
         return self.on("message_delete")(handler)
 
+    def on_messages_delete(self, handler: Handler) -> Handler:
+        return self.on("messages_delete")(handler)
+
+    def on_reactions(self, handler: Handler) -> Handler:
+        return self.on("reactions")(handler)
+
+    def on_read(self, handler: Handler) -> Handler:
+        return self.on("read")(handler)
+
+    def on_typing(self, handler: Handler) -> Handler:
+        return self.on("typing")(handler)
+
+    def on_pinned(self, handler: Handler) -> Handler:
+        return self.on("pinned")(handler)
+
+    def on_scheduled(self, handler: Handler) -> Handler:
+        return self.on("scheduled")(handler)
+
+    def on_draft(self, handler: Handler) -> Handler:
+        return self.on("draft")(handler)
+
+    def on_transcription(self, handler: Handler) -> Handler:
+        return self.on("transcription")(handler)
+
+    def on_chat(self, handler: Handler) -> Handler:
+        return self.on("chat")(handler)
+
+    def on_contact(self, handler: Handler) -> Handler:
+        return self.on("contact")(handler)
+
+    def on_profile(self, handler: Handler) -> Handler:
+        return self.on("profile")(handler)
+
+    def on_settings(self, handler: Handler) -> Handler:
+        return self.on("settings")(handler)
+
+    def on_folders(self, handler: Handler) -> Handler:
+        return self.on("folders")(handler)
+
+    def on_stories(self, handler: Handler) -> Handler:
+        return self.on("stories")(handler)
+
+    def on_call(self, handler: Handler) -> Handler:
+        return self.on("call")(handler)
+
     def on_presence(self, handler: Handler) -> Handler:
         return self.on("presence")(handler)
 
@@ -110,6 +201,9 @@ class Client(ChatsMixin, GroupsMixin, ContactsMixin, MessagesMixin, ReactionsMix
 
     def on_disconnect(self, handler: Handler) -> Handler:
         return self.on("disconnect")(handler)
+
+    def on_token(self, handler: Handler) -> Handler:
+        return self.on("token")(handler)
 
     def on_session_expired(self, handler: Handler) -> Handler:
         return self.on("session_expired")(handler)
@@ -133,32 +227,17 @@ class Client(ChatsMixin, GroupsMixin, ContactsMixin, MessagesMixin, ReactionsMix
     async def _send(self, opcode: Opcode, payload: Any = None) -> None:
         await self._connection.send(opcode, payload)
 
-    def _init_payload(self) -> Dict[str, Any]:
-        user_agent = self.config.user_agent
-        return {
-            "userAgent": {
-                "deviceType": "WEB",
-                "pushDeviceType": "WEBPUSH",
-                "locale": user_agent.locale,
-                "deviceLocale": user_agent.device_locale,
-                "osVersion": user_agent.os_version,
-                "deviceName": user_agent.device_name,
-                "headerUserAgent": user_agent.user_agent,
-                "isPwa": False,
-                "appVersion": user_agent.app_version,
-                "screen": user_agent.screen,
-                "timezone": user_agent.timezone,
-            },
-            "deviceId": self.config.device_id,
-            "clientSessionId": Int64(self._session_id),
-        }
+    async def _set_token(self, token: Any) -> None:
+        if isinstance(token, str) and token and token != self.config.token:
+            self.config.token = token
+            await self._emit("token", token)
 
     async def _connect(self) -> None:
         if self.config.auto_update_version and not self._version_checked:
             await update_app_version(self.config.user_agent, self.config.proxy)
             self._version_checked = True
         await self._connection.connect()
-        await self._request(Opcode.INIT, self._init_payload())
+        await self._connection.init()
         started = time.time()
         payload = await self._request(
             Opcode.AUTH,
@@ -168,8 +247,8 @@ class Client(ChatsMixin, GroupsMixin, ContactsMixin, MessagesMixin, ReactionsMix
                 "interactive": self._connection.interactive,
                 "chatsSync": 0,
                 "contactsSync": 0,
-                "presenceSync": 0,
-                "draftsSync": 0,
+                "presenceSync": -1,
+                "draftsSync": -1,
             },
         )
         server_time = payload.get("time")
@@ -178,8 +257,15 @@ class Client(ChatsMixin, GroupsMixin, ContactsMixin, MessagesMixin, ReactionsMix
         self.me = Profile.parse(payload.get("profile"))
         self.chats = {}
         for chat_data in payload.get("chats") or []:
-            chat = Chat.parse(chat_data)
-            self.chats[chat.id] = chat
+            self._store_chat(chat_data)
+        for user_data in payload.get("contacts") or []:
+            user = User.parse(user_data)
+            self.users[user.id] = user
+        self._chats_marker = int(payload.get("chatMarker") or 0)
+        self._update_settings(payload.get("config"))
+        await self._set_token(payload.get("token"))
+        if self._all_chats_loaded:
+            await self.load_all_chats()
         logger.info("Logged in as %s (ID: %d)", self.me.full_name, self.me.id)
         await self._emit("connect")
 
@@ -214,22 +300,19 @@ class Client(ChatsMixin, GroupsMixin, ContactsMixin, MessagesMixin, ReactionsMix
     async def _handle_frame(self, frame: Frame) -> None:
         await self._emit("raw", frame)
         payload = frame.payload if isinstance(frame.payload, dict) else {}
-        if frame.opcode == Opcode.ON_MESSAGE:
-            await self._handle_message(payload)
-        elif frame.opcode == Opcode.ON_PRESENCE:
-            user_id = int(payload.get("userId") or 0)
-            await self._emit("presence", Presence.parse(user_id, payload.get("presence")))
-        elif frame.opcode == Opcode.ON_ATTACH_READY:
-            self._handle_attach_ready(payload)
+        await self._handle_event(frame.opcode, payload)
 
-    async def _handle_message(self, payload: Dict[str, Any]) -> None:
-        data = payload.get("message")
+    def _store_chat(self, data: Any) -> Optional[Chat]:
         if not isinstance(data, dict):
-            return
-        message = Message.parse(data, int(payload.get("chatId") or 0))
-        if message.status == MessageStatus.EDITED:
-            await self._emit("message_edit", message)
-        elif message.status == MessageStatus.REMOVED:
-            await self._emit("message_delete", message)
+            return None
+        chat = Chat.parse(data)
+        if chat.status == "REMOVED":
+            self.chats.pop(chat.id, None)
         else:
-            await self._emit("message", message)
+            self.chats[chat.id] = chat
+        return chat
+
+    def _update_settings(self, config: Any) -> None:
+        settings = config.get("user") if isinstance(config, dict) else None
+        if isinstance(settings, dict):
+            self.settings.update(settings)
