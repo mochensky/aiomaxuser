@@ -4,17 +4,18 @@ import asyncio
 import logging
 import mimetypes
 import os
+import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, AsyncIterator, BinaryIO, Dict, Optional, Union
+from typing import TYPE_CHECKING, Any, AsyncIterator, BinaryIO, Dict, Iterable, List, Optional, Union
 from urllib.parse import quote
 
 import httpx
 
-from ..enums import AttachmentType, Opcode
+from ..enums import AttachmentType, Opcode, TranscriptionStatus
 from ..errors import InvalidResponseError, UploadError
 from ..transport import Int64
-from ..types import Attachment, FileAttachment, PhotoAttachment, VideoAttachment
+from ..types import Attachment, AudioAttachment, FileAttachment, PhotoAttachment, Transcription, VideoAttachment
 
 if TYPE_CHECKING:
     from ..client import Client
@@ -25,6 +26,11 @@ logger = logging.getLogger("aiomaxuser.media")
 
 ATTACH_READY_TIMEOUT = 300.0
 CHUNK_SIZE = 256 * 1024
+TRANSCRIPTION_INTERVAL = 2.0
+UPLOAD_VIDEO_MESSAGE = 1
+UPLOAD_VOICE = 2
+UPLOAD_STORY = 3
+AUDIO_FORMATS = ("mp3", "m4a", "opus")
 VIDEO_QUALITIES = ("MP4_1440", "MP4_1080", "MP4_720", "MP4_480", "MP4_360", "MP4_240", "MP4_144")
 
 
@@ -101,8 +107,8 @@ class MediaMixin:
     def _upload_timeout(self: "Client", size: int) -> float:
         return 600.0 + size / (256 * 1024)
 
-    async def _upload_info(self: "Client", opcode: Opcode) -> Dict[str, Any]:
-        payload = await self._request(opcode, {"count": 1})
+    async def _upload_info(self: "Client", opcode: Opcode, **fields: Any) -> Dict[str, Any]:
+        payload = await self._request(opcode, {"count": 1, **fields})
         info = payload.get("info")
         if not isinstance(info, list) or not info or not isinstance(info[0], dict):
             raise InvalidResponseError("no upload info in response")
@@ -110,42 +116,54 @@ class MediaMixin:
 
     async def _upload_raw(self: "Client", source: _Source, url: str, key: str) -> None:
         ready = self._wait_attach(key)
+        filename = quote(source.name, safe="!'()*-._~")
         headers = {
             "Content-Type": source.content_type,
-            "Content-Disposition": f"attachment; filename={quote(source.name, safe="!'()*-._~")}",
+            "Content-Disposition": f"attachment; filename={filename}",
             "Content-Range": f"bytes 0-{max(source.size - 1, 0)}/{source.size}",
             "Content-Length": str(source.size),
         }
         try:
             async with self._http_client(self._upload_timeout(source.size)) as http:
                 response = await http.post(url, content=source.chunks(), headers=headers)
-            if response.status_code != 200:
-                raise UploadError(f"upload failed with HTTP {response.status_code}: {response.text.strip()}")
-            try:
-                await asyncio.wait_for(asyncio.shield(ready), ATTACH_READY_TIMEOUT)
-            except asyncio.TimeoutError:
+            self._check_upload(response)
+            done, _ = await asyncio.wait([ready], timeout=ATTACH_READY_TIMEOUT)
+            if not done:
                 logger.warning("MAX did not confirm processing of %s, using it anyway", key)
+            elif ready.result():
+                raise UploadError(f"MAX failed to process the file: {ready.result()}")
         finally:
             self._attach_waiters.pop(key, None)
 
-    def _wait_attach(self: "Client", key: str) -> "asyncio.Future[None]":
-        future: asyncio.Future[None] = asyncio.get_running_loop().create_future()
+    @staticmethod
+    def _check_upload(response: httpx.Response) -> None:
+        text = response.text.strip()
+        if response.status_code not in (200, 201):
+            raise UploadError(f"upload failed with HTTP {response.status_code}: {text}")
+        if "error_code" in text or "error_msg" in text:
+            raise UploadError(f"upload failed: {text}")
+
+    def _wait_attach(self: "Client", key: str) -> "asyncio.Future[Optional[str]]":
+        future: asyncio.Future[Optional[str]] = asyncio.get_running_loop().create_future()
         self._attach_waiters[key] = future
         return future
 
     def _handle_attach_ready(self: "Client", payload: Dict[str, Any]) -> None:
-        for kind in ("file", "video"):
+        for kind in ("file", "video", "audio"):
             value = payload.get(f"{kind}Id")
             if value is None:
                 continue
             future = self._attach_waiters.pop(f"{kind}:{value}", None)
             if future is not None and not future.done():
-                future.set_result(None)
+                future.set_result(str(payload["error"]) if payload.get("error") else None)
 
     async def upload_photo(self: "Client", file: FileInput, name: Optional[str] = None) -> PhotoAttachment:
+        return await self._upload_photo(file, name)
+
+    async def _upload_photo(self: "Client", file: FileInput, name: Optional[str], **fields: Any) -> PhotoAttachment:
         source = _open_source(file, name, "photo.jpg")
         try:
-            payload = await self._request(Opcode.PHOTO_UPLOAD, {"count": 1})
+            payload = await self._request(Opcode.PHOTO_UPLOAD, {"count": 1, **fields})
             url = payload.get("url")
             if not isinstance(url, str):
                 raise InvalidResponseError("no URL in photo upload response")
@@ -154,8 +172,7 @@ class MediaMixin:
                 response = await http.post(url, files={"file": (source.name, data, source.content_type)})
         finally:
             source.finish()
-        if response.status_code != 200:
-            raise UploadError(f"upload failed with HTTP {response.status_code}: {response.text.strip()}")
+        self._check_upload(response)
         photos = response.json().get("photos") or {}
         token = next((photo.get("token") for photo in photos.values() if isinstance(photo, dict) and photo.get("token")), None)
         if not token:
@@ -163,9 +180,12 @@ class MediaMixin:
         return PhotoAttachment(type=AttachmentType.PHOTO, token=token)
 
     async def upload_video(self: "Client", file: FileInput, name: Optional[str] = None) -> VideoAttachment:
+        return await self._upload_video(file, name)
+
+    async def _upload_video(self: "Client", file: FileInput, name: Optional[str], **fields: Any) -> VideoAttachment:
         source = _open_source(file, name, "video.mp4")
         try:
-            info = await self._upload_info(Opcode.VIDEO_UPLOAD)
+            info = await self._upload_info(Opcode.VIDEO_UPLOAD, **fields)
             video_id = int(info.get("videoId") or 0)
             if not video_id or not info.get("url"):
                 raise InvalidResponseError("invalid video upload info")
@@ -173,6 +193,45 @@ class MediaMixin:
         finally:
             source.finish()
         return VideoAttachment(type=AttachmentType.VIDEO, video_id=video_id, token=str(info.get("token") or ""))
+
+    async def upload_video_message(
+        self: "Client",
+        file: FileInput,
+        duration: float,
+        name: Optional[str] = None,
+        *,
+        wave: Optional[bytes] = None,
+    ) -> VideoAttachment:
+        video = await self._upload_video(file, name, type=UPLOAD_VIDEO_MESSAGE, uploaderType=0)
+        video.is_message = True
+        video.duration = int(duration * 1000)
+        video.wave = wave
+        return video
+
+    async def upload_voice(
+        self: "Client",
+        file: FileInput,
+        duration: float,
+        name: Optional[str] = None,
+        *,
+        wave: Optional[bytes] = None,
+    ) -> AudioAttachment:
+        source = _open_source(file, name, "voice.ogg")
+        try:
+            info = await self._upload_info(Opcode.VIDEO_UPLOAD, type=UPLOAD_VOICE, uploaderType=0)
+            audio_id = int(info.get("videoId") or 0)
+            if not audio_id or not info.get("url"):
+                raise InvalidResponseError("invalid voice upload info")
+            await self._upload_raw(source, info["url"], f"audio:{audio_id}")
+        finally:
+            source.finish()
+        return AudioAttachment(
+            type=AttachmentType.AUDIO,
+            audio_id=audio_id,
+            token=str(info.get("token") or ""),
+            duration=max(int(duration * 1000), 1000),
+            wave=wave,
+        )
 
     async def upload_file(self: "Client", file: FileInput, name: Optional[str] = None) -> FileAttachment:
         source = _open_source(file, name, "file")
@@ -184,7 +243,13 @@ class MediaMixin:
             await self._upload_raw(source, info["url"], f"file:{file_id}")
         finally:
             source.finish()
-        return FileAttachment(type=AttachmentType.FILE, file_id=file_id, name=source.name, size=source.size)
+        return FileAttachment(
+            type=AttachmentType.FILE,
+            file_id=file_id,
+            name=source.name,
+            size=source.size,
+            token=str(info.get("token") or ""),
+        )
 
     async def upload(self: "Client", file: FileInput, name: Optional[str] = None) -> Attachment:
         guess = name or (str(file) if isinstance(file, (str, os.PathLike)) else getattr(file, "name", "") or "")
@@ -221,6 +286,60 @@ class MediaMixin:
             raise InvalidResponseError("no URL in file response")
         return url
 
+    async def get_audio_urls(self: "Client", chat_id: int, message_id: int, audio: AudioAttachment) -> Dict[str, str]:
+        request: Dict[str, Any] = {
+            "audioId": Int64(audio.audio_id),
+            "chatId": Int64(chat_id),
+            "messageId": Int64(message_id),
+        }
+        if audio.token:
+            request["token"] = audio.token
+        payload = await self._request(Opcode.GET_AUDIO, request)
+        return {key: value for key, value in payload.items() if isinstance(value, str)}
+
+    async def get_audio_url(self: "Client", chat_id: int, message_id: int, audio: AudioAttachment) -> str:
+        if audio.url:
+            return audio.url
+        urls = await self.get_audio_urls(chat_id, message_id, audio)
+        for audio_format in AUDIO_FORMATS:
+            if urls.get(audio_format):
+                return urls[audio_format]
+        raise InvalidResponseError("no URL in audio response")
+
+    async def get_photos(
+        self: "Client",
+        chat_id: int,
+        message_id: int,
+        photo_ids: Iterable[int],
+    ) -> List[PhotoAttachment]:
+        media = {
+            "photoIds": [Int64(photo_id) for photo_id in photo_ids],
+            "chatId": Int64(chat_id),
+            "messageId": Int64(message_id),
+        }
+        payload = await self._request(Opcode.GET_PHOTOS, {"media": [media]})
+        return [PhotoAttachment.from_dict(data) for data in payload.get("media") or []]
+
+    async def transcribe(
+        self: "Client",
+        chat_id: int,
+        message_id: int,
+        media: Union[AudioAttachment, VideoAttachment],
+        timeout: float = 60.0,
+    ) -> Transcription:
+        media_id = media.video_id if isinstance(media, VideoAttachment) else media.audio_id
+        request = {"mediaId": Int64(media_id), "messageId": Int64(message_id), "chatId": Int64(chat_id)}
+        deadline = time.monotonic() + timeout
+        while True:
+            payload = await self._request(Opcode.TRANSCRIBE, request)
+            transcription = Transcription.parse(
+                {**payload, "mediaId": media_id, "messageId": message_id, "chatId": chat_id}
+            )
+            finished = transcription.status in (TranscriptionStatus.SUCCESS, TranscriptionStatus.FAILED)
+            if finished or time.monotonic() + TRANSCRIPTION_INTERVAL > deadline:
+                return transcription
+            await asyncio.sleep(TRANSCRIPTION_INTERVAL)
+
     async def get_attachment_url(self: "Client", chat_id: int, message_id: int, attachment: Attachment) -> str:
         if isinstance(attachment, PhotoAttachment):
             return attachment.url
@@ -228,6 +347,8 @@ class MediaMixin:
             return await self.get_video_url(chat_id, message_id, attachment)
         if isinstance(attachment, FileAttachment):
             return await self.get_file_url(chat_id, message_id, attachment)
+        if isinstance(attachment, AudioAttachment):
+            return await self.get_audio_url(chat_id, message_id, attachment)
         url = getattr(attachment, "url", "")
         if url:
             return url
