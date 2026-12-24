@@ -35,6 +35,16 @@ _ELEMENT_TAGS: Dict[ElementType, Tuple[str, str]] = {
 }
 
 
+MENTION_PREFIX = "max://user/"
+
+
+def _link_element(url: Optional[str], start: int, length: int) -> Element:
+    user_id = url[len(MENTION_PREFIX):] if url and url.startswith(MENTION_PREFIX) else ""
+    if user_id.isdigit():
+        return Element(type=ElementType.USER_MENTION, start=start, length=length, entity_id=int(user_id))
+    return Element(type=ElementType.LINK, start=start, length=length, url=url)
+
+
 def utf16_length(text: str) -> int:
     return len(text.encode("utf-16-le")) // 2
 
@@ -64,7 +74,11 @@ class _Parser(HTMLParser):
                 continue
             del self.stack[index]
             if self.length > start:
-                self.elements.append(Element(type=_TAG_TYPES[tag], start=start, length=self.length - start, url=url))
+                length = self.length - start
+                if tag == "a":
+                    self.elements.append(_link_element(url, start, length))
+                else:
+                    self.elements.append(Element(type=_TAG_TYPES[tag], start=start, length=length))
             return
 
     def handle_data(self, data: str) -> None:
@@ -86,6 +100,8 @@ def to_html(text: str, elements: Iterable[Element]) -> str:
             continue
         if element.type == ElementType.LINK and element.url:
             opening, closing = f'<a href="{html.escape(element.url, quote=True)}">', "</a>"
+        elif element.type == ElementType.USER_MENTION and element.entity_id is not None:
+            opening, closing = f'<a href="{MENTION_PREFIX}{element.entity_id}">', "</a>"
         elif element.type in _ELEMENT_TAGS:
             opening, closing = _ELEMENT_TAGS[element.type]
         else:
