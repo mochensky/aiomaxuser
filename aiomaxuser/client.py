@@ -193,6 +193,9 @@ class Client(
     def on_call(self, handler: Handler) -> Handler:
         return self.on("call")(handler)
 
+    def on_call_history(self, handler: Handler) -> Handler:
+        return self.on("call_history")(handler)
+
     def on_presence(self, handler: Handler) -> Handler:
         return self.on("presence")(handler)
 

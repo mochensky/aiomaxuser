@@ -25,7 +25,7 @@ from .auth import (
     Session,
     TwoFactor,
 )
-from .call import Call
+from .call import Call, CallHistoryUpdate
 from .chat import Chat, ChatAdmin
 from .events import (
     DeletedMessages,
@@ -59,6 +59,7 @@ __all__ = [
     "Button",
     "Call",
     "CallAttachment",
+    "CallHistoryUpdate",
     "Chat",
     "ChatAdmin",
     "ChatMedia",

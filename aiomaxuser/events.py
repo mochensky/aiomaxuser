@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, Any, Dict
 
 from .enums import MessageStatus, Opcode
 from .types import (
+    CallHistoryUpdate,
     DeletedMessages,
     Draft,
     Folder,
@@ -68,6 +69,8 @@ class EventsMixin:
             await self._emit("stories", StoryOwner.parse(payload.get("storiesPreview")))
         elif opcode == Opcode.ON_CALL:
             await self._emit("call", IncomingCall.parse(payload))
+        elif opcode == Opcode.ON_CALL_HISTORY:
+            await self._emit("call_history", CallHistoryUpdate.parse(payload))
         elif opcode == Opcode.ON_PRESENCE:
             user_id = int(payload.get("userId") or 0)
             await self._emit("presence", Presence.parse(user_id, payload.get("presence")))

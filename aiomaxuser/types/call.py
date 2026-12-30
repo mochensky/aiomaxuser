@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
-from ._utils import as_dict, as_int, as_optional_str, as_str, to_datetime
+from ._utils import as_dict, as_ids, as_int, as_list, as_optional_str, as_str, to_datetime
 
 
 @dataclass
@@ -37,3 +37,18 @@ class Call:
             join_link=as_optional_str(data.get("joinLink")),
             raw=data,
         )
+
+
+@dataclass
+class CallHistoryUpdate:
+    calls: List[Call] = field(default_factory=list)
+    removed_ids: List[int] = field(default_factory=list)
+
+    @classmethod
+    def parse(cls, data: Any) -> "CallHistoryUpdate":
+        data = as_dict(data)
+        calls = [Call.parse(item) for item in as_list(data.get("callHistoryItems"))]
+        ids = as_ids(data.get("historyIds"))
+        if as_str(data.get("action")) == "REMOVE":
+            return cls(removed_ids=ids or [call.id for call in calls])
+        return cls(calls=calls)
