@@ -19,7 +19,7 @@ class UserAgent:
     device_locale: str = "ru"
     os_version: str = "Windows"
     device_name: str = "Yandex Browser 26.11.2.1267"
-    app_version: str = "26.12.9"
+    app_version: str = "26.12.10"
     screen: str = "1080x1920 1.0x"
     timezone: str = "Europe/Moscow"
 
