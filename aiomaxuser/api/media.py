@@ -260,27 +260,54 @@ class MediaMixin:
             return await self.upload_video(file, name)
         return await self.upload_file(file, name)
 
-    async def get_video_urls(self: "Client", chat_id: int, message_id: int, video: VideoAttachment) -> Dict[str, str]:
+    async def get_video_urls(
+        self: "Client",
+        chat_id: int,
+        message_id: int,
+        video: VideoAttachment,
+        *,
+        post_id: Optional[int] = None,
+    ) -> Dict[str, str]:
         request: Dict[str, Any] = {"videoId": Int64(video.video_id)}
         if video.token:
             request["token"] = video.token
         request["chatId"] = Int64(chat_id)
         request["messageId"] = Int64(message_id)
+        if post_id is not None:
+            request["postId"] = Int64(post_id)
         payload = await self._request(Opcode.GET_VIDEO, request)
         return {key: value for key, value in payload.items() if isinstance(value, str)}
 
-    async def get_video_url(self: "Client", chat_id: int, message_id: int, video: VideoAttachment) -> str:
-        urls = await self.get_video_urls(chat_id, message_id, video)
+    async def get_video_url(
+        self: "Client",
+        chat_id: int,
+        message_id: int,
+        video: VideoAttachment,
+        *,
+        post_id: Optional[int] = None,
+    ) -> str:
+        urls = await self.get_video_urls(chat_id, message_id, video, post_id=post_id)
         for quality in VIDEO_QUALITIES:
             if urls.get(quality):
                 return urls[quality]
         raise InvalidResponseError("no MP4 URL in video response")
 
-    async def get_file_url(self: "Client", chat_id: int, message_id: int, file: FileAttachment) -> str:
-        payload = await self._request(
-            Opcode.GET_FILE,
-            {"fileId": Int64(file.file_id), "chatId": Int64(chat_id), "messageId": Int64(message_id)},
-        )
+    async def get_file_url(
+        self: "Client",
+        chat_id: int,
+        message_id: int,
+        file: FileAttachment,
+        *,
+        post_id: Optional[int] = None,
+    ) -> str:
+        request: Dict[str, Any] = {
+            "fileId": Int64(file.file_id),
+            "chatId": Int64(chat_id),
+            "messageId": Int64(message_id),
+        }
+        if post_id is not None:
+            request["postId"] = Int64(post_id)
+        payload = await self._request(Opcode.GET_FILE, request)
         url = payload.get("url")
         if not isinstance(url, str) or not url:
             raise InvalidResponseError("no URL in file response")
@@ -311,12 +338,16 @@ class MediaMixin:
         chat_id: int,
         message_id: int,
         photo_ids: Iterable[int],
+        *,
+        post_id: Optional[int] = None,
     ) -> List[PhotoAttachment]:
-        media = {
+        media: Dict[str, Any] = {
             "photoIds": [Int64(photo_id) for photo_id in photo_ids],
             "chatId": Int64(chat_id),
             "messageId": Int64(message_id),
         }
+        if post_id is not None:
+            media["postId"] = Int64(post_id)
         payload = await self._request(Opcode.GET_PHOTOS, {"media": [media]})
         return [PhotoAttachment.from_dict(data) for data in payload.get("media") or []]
 
@@ -340,13 +371,20 @@ class MediaMixin:
                 return transcription
             await asyncio.sleep(TRANSCRIPTION_INTERVAL)
 
-    async def get_attachment_url(self: "Client", chat_id: int, message_id: int, attachment: Attachment) -> str:
+    async def get_attachment_url(
+        self: "Client",
+        chat_id: int,
+        message_id: int,
+        attachment: Attachment,
+        *,
+        post_id: Optional[int] = None,
+    ) -> str:
         if isinstance(attachment, PhotoAttachment):
             return attachment.url
         if isinstance(attachment, VideoAttachment):
-            return await self.get_video_url(chat_id, message_id, attachment)
+            return await self.get_video_url(chat_id, message_id, attachment, post_id=post_id)
         if isinstance(attachment, FileAttachment):
-            return await self.get_file_url(chat_id, message_id, attachment)
+            return await self.get_file_url(chat_id, message_id, attachment, post_id=post_id)
         if isinstance(attachment, AudioAttachment):
             return await self.get_audio_url(chat_id, message_id, attachment)
         url = getattr(attachment, "url", "")
@@ -377,6 +415,8 @@ class MediaMixin:
         message_id: int,
         attachment: Attachment,
         destination: Union[str, "os.PathLike[str]", None] = None,
+        *,
+        post_id: Optional[int] = None,
     ) -> Union[bytes, Path]:
-        url = await self.get_attachment_url(chat_id, message_id, attachment)
+        url = await self.get_attachment_url(chat_id, message_id, attachment, post_id=post_id)
         return await self.download(url, destination)

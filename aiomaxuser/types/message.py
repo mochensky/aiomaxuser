@@ -71,6 +71,8 @@ class MessageLink:
     message: Optional["Message"] = None
     chat_id: Optional[int] = None
     chat_name: Optional[str] = None
+    chat_link: Optional[str] = None
+    post_id: Optional[int] = None
 
     @classmethod
     def parse(cls, data: Any, chat_id: int) -> "MessageLink":
@@ -82,6 +84,8 @@ class MessageLink:
             message=Message.parse(message_data, source_chat_id or chat_id) if isinstance(message_data, dict) else None,
             chat_id=source_chat_id,
             chat_name=as_optional_str(data.get("chatName")),
+            chat_link=as_optional_str(data.get("chatLink")),
+            post_id=as_optional_int(data.get("postId")),
         )
 
 

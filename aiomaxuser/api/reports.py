@@ -33,6 +33,7 @@ class ReportsMixin:
         ids: Iterable[int],
         reason_id: int,
         parent_id: Optional[int] = None,
+        post_id: Optional[int] = None,
     ) -> None:
         request: Dict[str, Any] = {
             "typeId": int(target),
@@ -41,12 +42,21 @@ class ReportsMixin:
         }
         if parent_id is not None:
             request["parentId"] = Int64(parent_id)
+        if post_id is not None:
+            request["postId"] = Int64(post_id)
         await self._request(Opcode.REPORT, request)
 
-    async def report_messages(self: "Client", chat_id: int, message_ids: Iterable[int], reason_id: int) -> None:
+    async def report_messages(
+        self: "Client",
+        chat_id: int,
+        message_ids: Iterable[int],
+        reason_id: int,
+        *,
+        post_id: Optional[int] = None,
+    ) -> None:
         chat = await self.get_chat(chat_id)
         target = MESSAGE_TARGETS.get(chat.type if chat else ChatType.CHAT, ReportTarget.GROUP_MESSAGE)
-        await self._report(target, message_ids, reason_id, chat_id)
+        await self._report(target, message_ids, reason_id, chat_id, post_id)
 
     async def report_chat(self: "Client", chat_id: int, reason_id: int) -> None:
         chat = await self.get_chat(chat_id)

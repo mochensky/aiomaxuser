@@ -211,24 +211,26 @@ class ChatsMixin:
         types: Iterable[ChatMediaType] = (ChatMediaType.PHOTO, ChatMediaType.VIDEO),
         limit: int = 50,
         before_id: Optional[int] = None,
+        *,
+        post_id: Optional[int] = None,
     ) -> ChatMedia:
         if before_id is None:
-            messages = await self.get_history(chat_id, limit=1)
+            messages = await self.get_history(chat_id, limit=1, post_id=post_id)
             if not messages:
                 return ChatMedia()
             before_id = messages[-1].id
-        payload = await self._request(
-            Opcode.GET_CHAT_MEDIA,
-            {
-                "chatId": Int64(chat_id),
-                "messageId": Int64(before_id),
-                "attachTypes": [ChatMediaType(media_type).value for media_type in types],
-                "forward": 0,
-                "backward": limit,
-            },
-        )
+        request: Dict[str, Any] = {
+            "chatId": Int64(chat_id),
+            "messageId": Int64(before_id),
+            "attachTypes": [ChatMediaType(media_type).value for media_type in types],
+            "forward": 0,
+            "backward": limit,
+        }
+        if post_id is not None:
+            request["postId"] = Int64(post_id)
+        payload = await self._request(Opcode.GET_CHAT_MEDIA, request)
         return ChatMedia(
-            messages=[Message.parse(data, chat_id) for data in payload.get("messages") or []],
+            messages=[Message.parse(data, chat_id, post_id) for data in payload.get("messages") or []],
             total=int(payload.get("total") or 0),
         )
 

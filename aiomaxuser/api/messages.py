@@ -4,12 +4,13 @@ import time
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, AsyncIterator, Dict, Iterable, List, Optional, Sequence, Set, Union
 
-from ..enums import AttachmentType, Opcode
+from ..enums import AttachmentType, MemberType, Opcode
 from ..errors import InvalidResponseError
 from ..formatting import prepare_text
 from ..transport import Int64
 from ..types import (
     Attachment,
+    Chat,
     ContactAttachment,
     Element,
     LocationAttachment,
@@ -24,6 +25,8 @@ if TYPE_CHECKING:
 SendTime = Union[int, datetime]
 
 DELETE_LIMIT = 100
+TYPED_ID_CHANNEL = 2
+TYPED_ID_POST = 3
 
 
 def _attachments_request(attachments: Iterable[Attachment]) -> List[Dict[str, Any]]:
@@ -38,6 +41,12 @@ def _attachments_request(attachments: Iterable[Attachment]) -> List[Dict[str, An
 
 def _scheduled(send_at: SendTime) -> Dict[str, int]:
     return {"timeToFire": int(send_at.timestamp() * 1000) if isinstance(send_at, datetime) else int(send_at)}
+
+
+def _comment_author(author_id: int) -> Dict[str, Any]:
+    if author_id < 0:
+        return {"chatId": {"type": TYPED_ID_CHANNEL, "primaryId": Int64(author_id)}}
+    return {"userId": Int64(author_id)}
 
 
 class MessagesMixin:
@@ -124,6 +133,15 @@ class MessagesMixin:
         if not isinstance(stats, dict):
             return {}
         return {int(message_id): MessageViews.parse(data) for message_id, data in stats.items()}
+    async def get_comment_counts(self: "Client", chat_id: int, post_ids: Iterable[int]) -> Dict[int, int]:
+        payload = await self._request(
+            Opcode.GET_COMMENTS_INFO,
+            {"chatId": Int64(chat_id), "postIds": [Int64(post_id) for post_id in post_ids]},
+        )
+        return {
+            int(data["postId"]): int((data.get("commentsInfo") or {}).get("totalCount") or 0)
+            for data in payload.get("commentsInfoUpdates") or []
+        }
 
     def _next_cid(self: "Client") -> int:
         cid = -int(time.time() * 1000)
@@ -294,6 +312,52 @@ class MessagesMixin:
         if post_id is not None:
             fields["postId"] = Int64(post_id)
         await self._delete_messages(chat_id, message_ids, fields)
+
+    async def delete_comment(self: "Client", chat_id: int, post_id: int, message_id: int, author_id: int) -> None:
+        request: Dict[str, Any] = {
+            "chatId": Int64(chat_id),
+            "messageId": Int64(message_id),
+            "ci": {"type": TYPED_ID_POST, "primaryId": Int64(chat_id), "secondaryId": Int64(post_id)},
+            "authorId": _comment_author(author_id),
+            "postId": Int64(post_id),
+        }
+        if author_id > 0:
+            request["userId"] = Int64(author_id)
+        await self._request(Opcode.DELETE_COMMENT, request)
+
+    async def _update_commenter(
+        self: "Client",
+        chat_id: int,
+        author_id: int,
+        operation: str,
+        **fields: Any,
+    ) -> Chat:
+        request: Dict[str, Any] = {"chatId": Int64(chat_id), "members": [_comment_author(author_id)]}
+        if author_id > 0:
+            request["userIds"] = [Int64(author_id)]
+        request |= {"operation": operation, "type": MemberType.COMMENTS_BLOCKED.value, **fields}
+        return await self._updated_chat(await self._request(Opcode.UPDATE_MEMBERS, request), chat_id)
+
+    async def block_commenter(
+        self: "Client",
+        chat_id: int,
+        post_id: int,
+        message_id: int,
+        author_id: int,
+        *,
+        delete_messages: bool = False,
+    ) -> Chat:
+        return await self._update_commenter(
+            chat_id,
+            author_id,
+            "add",
+            postId=Int64(post_id),
+            messageId=Int64(message_id),
+            cleanMsgPeriod=-1 if delete_messages else 0,
+        )
+
+    async def unblock_commenter(self: "Client", chat_id: int, author_id: int) -> Chat:
+        return await self._update_commenter(chat_id, author_id, "remove")
 
     async def delete_scheduled_messages(self: "Client", chat_id: int, message_ids: Iterable[int]) -> None:
         await self._delete_messages(chat_id, message_ids, {"forMe": False, "itemType": "DELAYED"})
