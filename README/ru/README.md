@@ -239,6 +239,7 @@ async def edited(message: Message) -> None:
 | `on_folders` | `list[Folder]` | изменились папки |
 | `on_stories` | `StoryOwner` | у кого-то изменились истории |
 | `on_call` | `IncomingCall` | входящий звонок |
+| `on_call_history` | `CallHistoryUpdate` | в истории звонков появились `calls` или исчезли `removed_ids` |
 | `on_token` | `str` | MAX выдал новый токен, сохраните его вместо старого |
 | `on_presence` | `Presence` | пользователь появился в сети или вышел из неё |
 | `on_connect` | - | клиент подключился и вошёл в аккаунт (в том числе после переподключения) |
@@ -268,6 +269,7 @@ async def edited(message: Message) -> None:
 | `await pin_messages(chat_id, message_ids, for_me=False, notify=False)` | закрепить несколько сообщений, у всех или только у себя |
 | `await unpin_messages(chat_id, message_ids)` | открепить эти сообщения |
 | `await unpin_all_messages(chat_id)` | открепить все сообщения |
+| `await hide_pinned_message(chat_id, hidden=True)` | скрыть закреплённое сообщение у себя, `hidden=False` возвращает его |
 | `await get_pinned_messages(chat_id, limit=30, before=None)` | закреплённые сообщения |
 | `await get_pinned_state(chat_id)` | сколько сообщений закреплено: `PinnedState` |
 | `await mute_chat(chat_id, duration=None)` | отключить уведомления на `duration` секунд или навсегда |
@@ -277,6 +279,7 @@ async def edited(message: Message) -> None:
 | `await get_link_preview(url)` | превью ссылки: `LinkAttachment` или `None` |
 | `await get_chat_media(chat_id, types=(PHOTO, VIDEO), limit=50, before_id=None)` | сообщения с медиа, типы - `ChatMediaType`: `ChatMedia` |
 | `await get_common_chats(user_id, limit=50)` | общие чаты с пользователем |
+| `iter_common_chats(user_id)` | перебрать все общие чаты через `async for` |
 | `await get_similar_channels(chat_id)` | похожие каналы |
 | `await save_draft(chat_id, text, reply_to=None)` | сохранить черновик |
 | `await delete_draft(chat_id)` | удалить черновик |
@@ -342,6 +345,7 @@ await client.pin_message(group.id, message.id)
 | `await unblock_user(user_id)` | разблокировать пользователя |
 | `await get_blocked_users(limit=100, offset=0)` | заблокированные пользователи |
 | `await get_user_photos(user_id, limit=50, offset=0)` | ссылки на фото профиля |
+| `await get_organizations(organization_ids)` | организации по ID из `organization_ids`: `list[Organization]` |
 | `await update_profile(first_name=None, last_name=None, description=None, link=None)` | изменить имя, описание и ссылку своего профиля, не переданные поля не меняются |
 | `await set_profile_photo(photo)` | изменить аватар |
 | `await delete_profile_photo()` | удалить аватар |
@@ -361,15 +365,20 @@ def presence_changed(presence: Presence) -> None:
 | Метод | Описание |
 |---|---|
 | `await get_history(chat_id, limit=30, before=None, after=0)` | история чата, от старых к новым |
+| `iter_history(chat_id, before=None, post_id=None)` | перебрать всю историю через `async for`, от новых к старым |
 | `await get_message(chat_id, message_id)` | одно сообщение по ID |
 | `await get_messages(chat_id, message_ids)` | несколько сообщений по ID |
 | `await get_message_views(chat_id, message_ids)` | просмотры и пересылки постов канала: `dict[int, MessageViews]` |
+| `await get_comment_counts(chat_id, post_ids)` | сколько комментариев у постов канала: `dict[int, int]` |
 | `await send_message(chat_id, text, ...)` | отправить сообщение |
 | `await forward_message(chat_id, from_chat_id, message_id)` | переслать сообщение |
 | `await edit_message(chat_id, message_id, text, ...)` | отредактировать сообщение |
 | `await delete_messages(chat_id, message_ids, for_everyone=True)` | удалить сообщения |
 | `await get_scheduled_messages(chat_id, limit=100)` | отложенные сообщения |
 | `await delete_scheduled_messages(chat_id, message_ids)` | удалить отложенные сообщения |
+| `await delete_comment(chat_id, post_id, message_id, author_id)` | удалить чужой комментарий в своём канале |
+| `await block_commenter(chat_id, post_id, message_id, author_id, delete_messages=False)` | запретить автору комментировать в своём канале, при желании удалив его комментарии |
+| `await unblock_commenter(chat_id, author_id)` | снова разрешить автору комментировать |
 | `await send_sticker(chat_id, sticker_id)` | отправить стикер |
 | `await send_contact(chat_id, user_id)` | отправить контакт |
 | `await send_location(chat_id, latitude, longitude)` | отправить геопозицию |
@@ -398,6 +407,13 @@ await client.delete_messages(chat_id, [message.id, reply.id])
 
 `send_sticker`, `send_contact`, `send_location` и `send_poll` принимают те же параметры, кроме текста и вложений.
 
+Чтобы перебрать историю дальше одной страницы:
+
+```python
+async for message in client.iter_history(chat_id):
+    print(message.date, message.text)
+```
+
 ```python
 from datetime import datetime, timedelta
 
@@ -407,7 +423,7 @@ comments = await client.get_history(channel_id, post_id=post.id)
 await client.send_message(channel_id, "Отличный пост", post_id=post.id)
 ```
 
-Комментарии к постам канала - это сообщения с `post_id`. Этот параметр есть у методов истории, отправки, правки, удаления и реакций.
+Комментарии к постам канала - это сообщения с `post_id`. Этот параметр есть у методов истории, отправки, правки, удаления, реакций, жалоб и скачивания медиа. У авторов-каналов `author_id` отрицательный.
 
 > [!TIP]
 > Если не передавать `attachments` в `edit_message`, вложения сообщения сохраняются и меняется только текст. Переданный список заменяет вложения целиком, а `attachments=[]` удаляет их.
@@ -420,6 +436,8 @@ await client.send_message(channel_id, "Отличный пост", post_id=post.
 | `await remove_reaction(chat_id, message_id)` | убрать свою реакцию |
 | `await get_reactions(chat_id, message_ids)` | реакции на сообщения: `dict[int, Reactions]` |
 | `await get_reaction_users(chat_id, message_id, limit=100, reaction=None)` | кто и какую реакцию поставил |
+| `iter_reaction_users(chat_id, message_id, reaction=None)` | перебрать всех, кто поставил реакцию, через `async for` |
+| `await read_reactions(chat_id, message_id)` | отметить реакции на своё сообщение просмотренными |
 
 ```python
 reactions = await client.add_reaction(chat_id, message.id, "🔥")
@@ -524,6 +542,7 @@ for attachment in message.attachments:
 | `await retract_vote(chat_id, message_id, poll)` | отозвать голос |
 | `await get_poll(chat_id, message_id, poll_id)` | получить свежие результаты |
 | `await get_poll_voters(chat_id, message_id, poll_id, answer_id, limit=30)` | кто выбрал вариант |
+| `iter_poll_voters(chat_id, message_id, poll_id, answer_id)` | перебрать всех, кто выбрал вариант, через `async for` |
 | `await close_poll(chat_id, message_id, poll)` | завершить свой опрос |
 
 ```python
@@ -553,6 +572,7 @@ print([(answer.text, answer.votes) for answer in poll.answers])
 | `await remove_favorite_sticker(sticker_id)` | убрать стикер из избранного |
 | `await add_sticker_set(set_id)` | добавить набор себе |
 | `await remove_sticker_set(set_id)` | удалить набор у себя |
+| `await clear_recent_stickers()` | очистить недавние стикеры |
 
 ## Папки
 
@@ -570,6 +590,9 @@ print([(answer.text, answer.votes) for answer in poll.answers])
 |---|---|
 | `await get_stories_feed(limit=15, cursor=None)` | у кого есть истории: `StoriesFeed` |
 | `await get_stories(owner_id, limit=15, marker=0)` | истории пользователя, группы или канала: `list[Story]` |
+| `iter_stories(owner_id)` | перебрать все истории через `async for` |
+| `await get_stories_by_id(owner_id, story_ids)` | истории по ID |
+| `await get_story_owners(owner_ids)` | есть ли истории у этих пользователей и каналов: `list[StoryOwner]` |
 | `await upload_story_photo(file, name=None)` | загрузить фото для истории |
 | `await upload_story_video(file, name=None)` | загрузить видео для истории |
 | `await send_story(media, hours=24, contacts_only=False)` | опубликовать историю на 6, 12, 24 или 48 часов |
@@ -577,6 +600,8 @@ print([(answer.text, answer.votes) for answer in poll.answers])
 | `await read_story(owner_id, story_id)` | отметить просмотренной |
 | `await react_story(owner_id, story_id, reaction)` | поставить реакцию, `None` убирает её |
 | `await get_story_viewers(story_id, reacted_only=False)` | кто посмотрел вашу историю |
+| `await hide_stories(user_id)` | скрыть истории пользователя из ленты |
+| `await show_stories(user_id)` | вернуть истории пользователя в ленту |
 
 ## Боты и звонки
 
@@ -585,6 +610,8 @@ print([(answer.text, answer.votes) for answer in poll.answers])
 | `await start_bot(bot_id, payload=None)` | запустить бота |
 | `await stop_bot(bot_id)` | остановить бота |
 | `await press_button(chat_id, keyboard, button)` | нажать кнопку под сообщением бота |
+| `await get_bot_info(bot_id)` | профиль, команды и приветствие бота: `BotInfo` |
+| `await resolve_bot_link(url)` | узнать, на какого бота ведёт ссылка: `BotLink` или `None` |
 | `await get_bot_commands(bot_id)` | команды бота |
 | `await get_chat_bot_commands(chat_id)` | команды ботов в чате |
 | `await get_web_app_url(bot_id, chat_id=None, start_param=None)` | ссылка на мини-приложение бота |
@@ -721,17 +748,19 @@ logging.getLogger("aiomaxuser.transport").setLevel(logging.DEBUG)
 | `post_id` | ID поста, если это комментарий |
 | `cid`, `type`, `raw` | служебные поля и исходные данные |
 
-**`Chat`** - `id`, `type` (`ChatType.DIALOG`, `CHAT`, `CHANNEL`), `title`, `status`, `owner_id`, `participants`, `participants_count`, `admin_ids`, `icon_url`, `link`, `created`, `modified`, `join_time`, `last_message`, `pinned_message`, `unread_count`, `marked_unread`, `is_unread`, `description`, `access`, `admins`, `options`, `messages_count`, `blocked_count`, `join_requests_count`, `invited_by`, `has_bots`, `is_dialog`, `companion_id(my_id)`.
+**`Chat`** - `id`, `type` (`ChatType.DIALOG`, `CHAT`, `CHANNEL`), `title`, `status`, `owner_id`, `participants`, `participants_count`, `admin_ids`, `icon_url`, `link`, `created`, `modified`, `join_time`, `last_message`, `pinned_message`, `unread_count`, `marked_unread`, `is_unread`, `description`, `access`, `admins`, `options`, `messages_count`, `blocked_count`, `join_requests_count`, `invited_by`, `has_bots`, `pinned_message_hidden`, `organization_ids`, `is_dialog`, `companion_id(my_id)`.
 
-**`User`** - `id`, `first_name`, `last_name`, `full_name`, `phone`, `description`, `link`, `photo_url`, `photo_id`, `account_status`, `update_time`, `options`, `is_contact`, `is_bot`, `is_blocked`. **`Profile`** - то же для своего аккаунта, `profile_options` и `has_password`.
+**`User`** - `id`, `first_name`, `last_name`, `full_name`, `phone`, `description`, `link`, `photo_url`, `photo_id`, `account_status`, `update_time`, `options`, `country`, `registration_time`, `web_app`, `organization_ids`, `is_contact`, `is_bot`, `is_blocked`. **`Profile`** - то же для своего аккаунта, `profile_options` и `has_password`.
 
 **`Presence`** - `user_id`, `status`, `online`, `seen`, `last_seen`.
 
 **`Reactions`** - `counters` (реакция → количество), `total`, `my_reaction`. **`ReactionUser`** - `user_id`, `reaction`.
 
-**`ChatMember`** - `user`, `presence`, `read_mark`. **`MessageViews`** - `views`, `forwards`. **`ResolvedLink`** - `chat`, `user`, `message`, `sticker_set`, `start_payload`.
+**`ChatMember`** - `user`, `presence`, `read_mark`, `chat`, `blocked_by`. **`MessageViews`** - `views`, `forwards`. **`ResolvedLink`** - `chat`, `user`, `message`, `sticker_set`, `start_payload`.
 
 **`MessageSearch`** - `results` (список `FoundMessage` с полями `message` и `highlights`), `total`, `marker`, `has_more`. **`GlobalSearch`** - `chats`, `users`.
+
+**`BotInfo`** - `user`, `commands`, `start_text`, `start_elements`, `start_media`. **`BotLink`** - `bot_id`, `start_param`. **`Organization`** - `id`, `name`, `description`, `icon_url`.
 
 **Вложения** - общий класс `Attachment` с полем `type`:
 
@@ -739,7 +768,7 @@ logging.getLogger("aiomaxuser.transport").setLevel(logging.DEBUG)
 |---|---|
 | `PhotoAttachment` | `photo_id`, `token`, `base_url`, `url`, `width`, `height`, `preview_data`, `thumbhash`, `is_gif`, `mp4_url` |
 | `VideoAttachment` | `video_id`, `token`, `duration`, `width`, `height`, `thumbnail`, `preview_data`, `thumbhash`, `is_message`, `wave` |
-| `FileAttachment` | `file_id`, `name`, `size`, `token` |
+| `FileAttachment` | `file_id`, `name`, `size`, `token`, `preview` |
 | `AudioAttachment` | `audio_id`, `url`, `token`, `duration`, `transcription_status`, `wave` |
 | `StickerAttachment` | `sticker_id`, `url`, `width`, `height`, `set_id`, `lottie_url`, `video_url`, `tags` |
 | `ControlAttachment` | `event`, `user_id`, `user_ids`, `title` - системные события чата |
@@ -747,11 +776,11 @@ logging.getLogger("aiomaxuser.transport").setLevel(logging.DEBUG)
 | `LocationAttachment` | `latitude`, `longitude`, `zoom`, `live_period` |
 | `LinkAttachment` | `share_id`, `url`, `title`, `description`, `host`, `image` |
 | `PollAttachment` | `poll_id`, `title`, `answers`, `settings`, `total`, `voter_ids`, `is_closed` |
-| `KeyboardAttachment` | `callback_id`, `buttons` - ряды кнопок `Button` с полями `type`, `text`, `url`, `payload` |
+| `KeyboardAttachment` | `callback_id`, `buttons` - ряды кнопок `Button` с полями `type`, `text`, `url`, `payload`, `web_app`, `contact_id` |
 | `CallAttachment` | `conversation_id`, `call_type`, `hangup_type`, `duration`, `join_link`, `user_ids` |
 | `StoryReplyAttachment` | `story_id`, `owner_id`, `preview_url` |
 
-У всех моделей есть поле `raw` с исходными данными от сервера.
+У основных моделей есть поле `raw` с исходными данными от сервера.
 
 ## Примеры
 

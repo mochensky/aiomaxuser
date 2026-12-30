@@ -239,6 +239,7 @@ async def edited(message: Message) -> None:
 | `on_folders` | `list[Folder]` | folders changed |
 | `on_stories` | `StoryOwner` | stories of someone changed |
 | `on_call` | `IncomingCall` | an incoming call |
+| `on_call_history` | `CallHistoryUpdate` | `calls` were added to the call history or `removed_ids` were removed from it |
 | `on_token` | `str` | MAX issued a new token, save it instead of the old one |
 | `on_presence` | `Presence` | a user came online or went offline |
 | `on_connect` | - | the client connected and logged in (including after reconnection) |
@@ -268,6 +269,7 @@ MAX does not send back messages sent from the same client, while messages from o
 | `await pin_messages(chat_id, message_ids, for_me=False, notify=False)` | pin several messages, for everyone or only for yourself |
 | `await unpin_messages(chat_id, message_ids)` | unpin these messages |
 | `await unpin_all_messages(chat_id)` | unpin all messages |
+| `await hide_pinned_message(chat_id, hidden=True)` | hide the pinned message for yourself, `hidden=False` shows it again |
 | `await get_pinned_messages(chat_id, limit=30, before=None)` | pinned messages |
 | `await get_pinned_state(chat_id)` | how many messages are pinned: `PinnedState` |
 | `await mute_chat(chat_id, duration=None)` | mute notifications for `duration` seconds or forever |
@@ -277,6 +279,7 @@ MAX does not send back messages sent from the same client, while messages from o
 | `await get_link_preview(url)` | link preview: `LinkAttachment` or `None` |
 | `await get_chat_media(chat_id, types=(PHOTO, VIDEO), limit=50, before_id=None)` | messages with media, the types are `ChatMediaType`: `ChatMedia` |
 | `await get_common_chats(user_id, limit=50)` | chats in common with a user |
+| `iter_common_chats(user_id)` | iterate over all common chats with `async for` |
 | `await get_similar_channels(chat_id)` | similar channels |
 | `await save_draft(chat_id, text, reply_to=None)` | save a draft |
 | `await delete_draft(chat_id)` | delete a draft |
@@ -342,6 +345,7 @@ await client.pin_message(group.id, message.id)
 | `await unblock_user(user_id)` | unblock a user |
 | `await get_blocked_users(limit=100, offset=0)` | blocked users |
 | `await get_user_photos(user_id, limit=50, offset=0)` | links to profile photos |
+| `await get_organizations(organization_ids)` | organizations by the IDs from `organization_ids`: `list[Organization]` |
 | `await update_profile(first_name=None, last_name=None, description=None, link=None)` | change the name, description and link of your profile, fields that are not passed stay the same |
 | `await set_profile_photo(photo)` | change the profile photo |
 | `await delete_profile_photo()` | delete the profile photo |
@@ -361,15 +365,20 @@ def presence_changed(presence: Presence) -> None:
 | Method | Description |
 |---|---|
 | `await get_history(chat_id, limit=30, before=None, after=0)` | chat history, from old to new |
+| `iter_history(chat_id, before=None, post_id=None)` | iterate over the whole history with `async for`, from new to old |
 | `await get_message(chat_id, message_id)` | one message by ID |
 | `await get_messages(chat_id, message_ids)` | several messages by ID |
 | `await get_message_views(chat_id, message_ids)` | views and forwards of channel posts: `dict[int, MessageViews]` |
+| `await get_comment_counts(chat_id, post_ids)` | how many comments channel posts have: `dict[int, int]` |
 | `await send_message(chat_id, text, ...)` | send a message |
 | `await forward_message(chat_id, from_chat_id, message_id)` | forward a message |
 | `await edit_message(chat_id, message_id, text, ...)` | edit a message |
 | `await delete_messages(chat_id, message_ids, for_everyone=True)` | delete messages |
 | `await get_scheduled_messages(chat_id, limit=100)` | scheduled messages |
 | `await delete_scheduled_messages(chat_id, message_ids)` | delete scheduled messages |
+| `await delete_comment(chat_id, post_id, message_id, author_id)` | delete someone's comment in your channel |
+| `await block_commenter(chat_id, post_id, message_id, author_id, delete_messages=False)` | forbid the author to comment in your channel, optionally deleting their comments |
+| `await unblock_commenter(chat_id, author_id)` | let the author comment again |
 | `await send_sticker(chat_id, sticker_id)` | send a sticker |
 | `await send_contact(chat_id, user_id)` | send a contact |
 | `await send_location(chat_id, latitude, longitude)` | send a location |
@@ -398,6 +407,13 @@ Parameters of `send_message`:
 
 `send_sticker`, `send_contact`, `send_location` and `send_poll` take the same parameters, except for the text and attachments.
 
+To go through the history beyond one page:
+
+```python
+async for message in client.iter_history(chat_id):
+    print(message.date, message.text)
+```
+
 ```python
 from datetime import datetime, timedelta
 
@@ -407,7 +423,7 @@ comments = await client.get_history(channel_id, post_id=post.id)
 await client.send_message(channel_id, "Great post", post_id=post.id)
 ```
 
-Comments on channel posts are messages with a `post_id`. The methods for history, sending, editing, deletion and reactions have this parameter.
+Comments on channel posts are messages with a `post_id`. The methods for history, sending, editing, deletion, reactions, reports and downloading media have this parameter. The `author_id` of a channel is negative.
 
 > [!TIP]
 > If `attachments` is not passed to `edit_message`, the attachments of the message are kept and only the text changes. A passed list replaces the attachments entirely, and `attachments=[]` removes them.
@@ -420,6 +436,8 @@ Comments on channel posts are messages with a `post_id`. The methods for history
 | `await remove_reaction(chat_id, message_id)` | remove your reaction |
 | `await get_reactions(chat_id, message_ids)` | reactions to messages: `dict[int, Reactions]` |
 | `await get_reaction_users(chat_id, message_id, limit=100, reaction=None)` | who added which reaction |
+| `iter_reaction_users(chat_id, message_id, reaction=None)` | iterate over everyone who reacted with `async for` |
+| `await read_reactions(chat_id, message_id)` | mark reactions to your message as seen |
 
 ```python
 reactions = await client.add_reaction(chat_id, message.id, "🔥")
@@ -524,6 +542,7 @@ Files are uploaded and downloaded as streams, so even large files are not loaded
 | `await retract_vote(chat_id, message_id, poll)` | retract the vote |
 | `await get_poll(chat_id, message_id, poll_id)` | get fresh results |
 | `await get_poll_voters(chat_id, message_id, poll_id, answer_id, limit=30)` | who chose an answer |
+| `iter_poll_voters(chat_id, message_id, poll_id, answer_id)` | iterate over everyone who chose an answer with `async for` |
 | `await close_poll(chat_id, message_id, poll)` | close your poll |
 
 ```python
@@ -553,6 +572,7 @@ print([(answer.text, answer.votes) for answer in poll.answers])
 | `await remove_favorite_sticker(sticker_id)` | remove a sticker from favorites |
 | `await add_sticker_set(set_id)` | add a set to your account |
 | `await remove_sticker_set(set_id)` | remove a set from your account |
+| `await clear_recent_stickers()` | clear recent stickers |
 
 ## Folders
 
@@ -570,6 +590,9 @@ print([(answer.text, answer.votes) for answer in poll.answers])
 |---|---|
 | `await get_stories_feed(limit=15, cursor=None)` | who has stories: `StoriesFeed` |
 | `await get_stories(owner_id, limit=15, marker=0)` | stories of a user, a group or a channel: `list[Story]` |
+| `iter_stories(owner_id)` | iterate over all stories with `async for` |
+| `await get_stories_by_id(owner_id, story_ids)` | stories by ID |
+| `await get_story_owners(owner_ids)` | whether these users and channels have stories: `list[StoryOwner]` |
 | `await upload_story_photo(file, name=None)` | upload a photo for a story |
 | `await upload_story_video(file, name=None)` | upload a video for a story |
 | `await send_story(media, hours=24, contacts_only=False)` | publish a story for 6, 12, 24 or 48 hours |
@@ -577,6 +600,8 @@ print([(answer.text, answer.votes) for answer in poll.answers])
 | `await read_story(owner_id, story_id)` | mark as viewed |
 | `await react_story(owner_id, story_id, reaction)` | add a reaction, `None` removes it |
 | `await get_story_viewers(story_id, reacted_only=False)` | who viewed your story |
+| `await hide_stories(user_id)` | hide stories of a user from the feed |
+| `await show_stories(user_id)` | return stories of a user to the feed |
 
 ## Bots and calls
 
@@ -585,6 +610,8 @@ print([(answer.text, answer.votes) for answer in poll.answers])
 | `await start_bot(bot_id, payload=None)` | start a bot |
 | `await stop_bot(bot_id)` | stop a bot |
 | `await press_button(chat_id, keyboard, button)` | press a button under a bot message |
+| `await get_bot_info(bot_id)` | profile, commands and the start message of a bot: `BotInfo` |
+| `await resolve_bot_link(url)` | find out which bot a link leads to: `BotLink` or `None` |
 | `await get_bot_commands(bot_id)` | commands of a bot |
 | `await get_chat_bot_commands(chat_id)` | commands of the bots in a chat |
 | `await get_web_app_url(bot_id, chat_id=None, start_param=None)` | link to the mini app of a bot |
@@ -721,17 +748,19 @@ logging.getLogger("aiomaxuser.transport").setLevel(logging.DEBUG)
 | `post_id` | ID of the post if this is a comment |
 | `cid`, `type`, `raw` | service fields and raw data |
 
-**`Chat`** - `id`, `type` (`ChatType.DIALOG`, `CHAT`, `CHANNEL`), `title`, `status`, `owner_id`, `participants`, `participants_count`, `admin_ids`, `icon_url`, `link`, `created`, `modified`, `join_time`, `last_message`, `pinned_message`, `unread_count`, `marked_unread`, `is_unread`, `description`, `access`, `admins`, `options`, `messages_count`, `blocked_count`, `join_requests_count`, `invited_by`, `has_bots`, `is_dialog`, `companion_id(my_id)`.
+**`Chat`** - `id`, `type` (`ChatType.DIALOG`, `CHAT`, `CHANNEL`), `title`, `status`, `owner_id`, `participants`, `participants_count`, `admin_ids`, `icon_url`, `link`, `created`, `modified`, `join_time`, `last_message`, `pinned_message`, `unread_count`, `marked_unread`, `is_unread`, `description`, `access`, `admins`, `options`, `messages_count`, `blocked_count`, `join_requests_count`, `invited_by`, `has_bots`, `pinned_message_hidden`, `organization_ids`, `is_dialog`, `companion_id(my_id)`.
 
-**`User`** - `id`, `first_name`, `last_name`, `full_name`, `phone`, `description`, `link`, `photo_url`, `photo_id`, `account_status`, `update_time`, `options`, `is_contact`, `is_bot`, `is_blocked`. **`Profile`** - the same for your own account plus `profile_options`, `has_password`.
+**`User`** - `id`, `first_name`, `last_name`, `full_name`, `phone`, `description`, `link`, `photo_url`, `photo_id`, `account_status`, `update_time`, `options`, `country`, `registration_time`, `web_app`, `organization_ids`, `is_contact`, `is_bot`, `is_blocked`. **`Profile`** - the same for your own account plus `profile_options`, `has_password`.
 
 **`Presence`** - `user_id`, `status`, `online`, `seen`, `last_seen`.
 
 **`Reactions`** - `counters` (reaction → count), `total`, `my_reaction`. **`ReactionUser`** - `user_id`, `reaction`.
 
-**`ChatMember`** - `user`, `presence`, `read_mark`. **`MessageViews`** - `views`, `forwards`. **`ResolvedLink`** - `chat`, `user`, `message`, `sticker_set`, `start_payload`.
+**`ChatMember`** - `user`, `presence`, `read_mark`, `chat`, `blocked_by`. **`MessageViews`** - `views`, `forwards`. **`ResolvedLink`** - `chat`, `user`, `message`, `sticker_set`, `start_payload`.
 
 **`MessageSearch`** - `results` (a list of `FoundMessage` with the `message` and `highlights` fields), `total`, `marker`, `has_more`. **`GlobalSearch`** - `chats`, `users`.
+
+**`BotInfo`** - `user`, `commands`, `start_text`, `start_elements`, `start_media`. **`BotLink`** - `bot_id`, `start_param`. **`Organization`** - `id`, `name`, `description`, `icon_url`.
 
 **Attachments** - a common `Attachment` class with the `type` field:
 
@@ -739,7 +768,7 @@ logging.getLogger("aiomaxuser.transport").setLevel(logging.DEBUG)
 |---|---|
 | `PhotoAttachment` | `photo_id`, `token`, `base_url`, `url`, `width`, `height`, `preview_data`, `thumbhash`, `is_gif`, `mp4_url` |
 | `VideoAttachment` | `video_id`, `token`, `duration`, `width`, `height`, `thumbnail`, `preview_data`, `thumbhash`, `is_message`, `wave` |
-| `FileAttachment` | `file_id`, `name`, `size`, `token` |
+| `FileAttachment` | `file_id`, `name`, `size`, `token`, `preview` |
 | `AudioAttachment` | `audio_id`, `url`, `token`, `duration`, `transcription_status`, `wave` |
 | `StickerAttachment` | `sticker_id`, `url`, `width`, `height`, `set_id`, `lottie_url`, `video_url`, `tags` |
 | `ControlAttachment` | `event`, `user_id`, `user_ids`, `title` - system events of a chat |
@@ -747,11 +776,11 @@ logging.getLogger("aiomaxuser.transport").setLevel(logging.DEBUG)
 | `LocationAttachment` | `latitude`, `longitude`, `zoom`, `live_period` |
 | `LinkAttachment` | `share_id`, `url`, `title`, `description`, `host`, `image` |
 | `PollAttachment` | `poll_id`, `title`, `answers`, `settings`, `total`, `voter_ids`, `is_closed` |
-| `KeyboardAttachment` | `callback_id`, `buttons` - rows of `Button` with the `type`, `text`, `url`, `payload` fields |
+| `KeyboardAttachment` | `callback_id`, `buttons` - rows of `Button` with the `type`, `text`, `url`, `payload`, `web_app`, `contact_id` fields |
 | `CallAttachment` | `conversation_id`, `call_type`, `hangup_type`, `duration`, `join_link`, `user_ids` |
 | `StoryReplyAttachment` | `story_id`, `owner_id`, `preview_url` |
 
-Every model has a `raw` field with the raw data from the server.
+The main models have a `raw` field with the raw data from the server.
 
 ## Examples
 
