@@ -128,6 +128,10 @@ class ChatsMixin:
         )
         return await self._updated_chat(payload, chat_id)
 
+    async def hide_pinned_message(self: "Client", chat_id: int, hidden: bool = True) -> Chat:
+        payload = await self._request(Opcode.SHOW_PINNED_MESSAGE, {"chatId": Int64(chat_id), "show": not hidden})
+        return await self._updated_chat(payload, chat_id)
+
     async def _update_pins(
         self: "Client",
         chat_id: int,

@@ -54,6 +54,8 @@ class Chat:
     join_requests_count: int = 0
     invited_by: Optional[int] = None
     has_bots: bool = False
+    pinned_message_hidden: bool = False
+    organization_ids: List[int] = field(default_factory=list)
     raw: Dict[str, Any] = field(default_factory=dict, repr=False)
 
     @property
@@ -103,5 +105,7 @@ class Chat:
             join_requests_count=as_int(data.get("pendingJoinRequestsCount")),
             invited_by=as_optional_int(data.get("invitedBy")),
             has_bots=bool(data.get("hasBots")),
+            pinned_message_hidden=bool(data.get("hidePinnedMessage")),
+            organization_ids=as_ids(as_dict(data.get("subject")).get("organizationIds")),
             raw=data,
         )

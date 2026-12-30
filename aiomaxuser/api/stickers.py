@@ -76,6 +76,9 @@ class StickersMixin:
     async def remove_favorite_sticker(self: "Client", sticker_id: int) -> None:
         await self._request(Opcode.REMOVE_FAVORITE_STICKER, {"type": "FAVORITE_STICKER", "ids": [Int64(sticker_id)]})
 
+    async def clear_recent_stickers(self: "Client") -> None:
+        await self._request(Opcode.UPDATE_STICKER_SECTION, {"type": "RECENT", "ids": []})
+
     async def add_sticker_set(self: "Client", set_id: int) -> None:
         await self._request(Opcode.ADD_FAVORITE_STICKER, {"type": "FAVORITE_STICKER_SET", "id": Int64(set_id)})
 

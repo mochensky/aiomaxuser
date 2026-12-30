@@ -87,3 +87,8 @@ class ReactionsMixin:
         async for data in self._iter_pages(Opcode.GET_REACTION_USERS, request, "reactions", int64_marker=True):
             yield ReactionUser.parse(data)
 
+    async def read_reactions(self: "Client", chat_id: int, message_id: int) -> None:
+        await self._request(
+            Opcode.CHAT_MARK,
+            {"type": "READ_REACTION", "chatId": Int64(chat_id), "messageId": Int64(message_id)},
+        )
