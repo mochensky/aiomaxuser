@@ -67,7 +67,7 @@ class Client(
         self._last_cid = 0
         self._chats_marker = 0
         self._all_chats_loaded = False
-        self._attach_waiters: Dict[str, "asyncio.Future[None]"] = {}
+        self._attach_waiters: Dict[str, "asyncio.Future[Optional[str]]"] = {}
         self._version_checked = False
         self._running = False
         self._stopped = asyncio.Event()

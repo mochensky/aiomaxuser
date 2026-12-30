@@ -111,8 +111,9 @@ class ContactsMixin:
 
     async def _update_profile(self: "Client", request: Dict[str, Any]) -> Profile:
         payload = await self._request(Opcode.UPDATE_PROFILE, request)
-        self.me = Profile.parse(payload.get("profile"))
-        return self.me
+        profile = Profile.parse(payload.get("profile"))
+        self.me = profile
+        return profile
 
     async def set_profile_photo(self: "Client", photo: "FileInput") -> Profile:
         uploaded = await self._upload_photo(photo, None, profile=True)

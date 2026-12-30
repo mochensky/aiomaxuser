@@ -3,10 +3,11 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from typing import Any, Awaitable, Callable, Dict, Optional
+from typing import Any, Awaitable, Callable, Coroutine, Dict, Optional, Set
 
 from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import ConnectionClosed
+from websockets.typing import Origin
 
 from ..config import Config
 from ..enums import Opcode
@@ -14,7 +15,7 @@ from ..errors import ConnectionClosedError, RequestTimeoutError, ServerError
 from .protocol import CMD_ERROR, CMD_REQUEST, CMD_RESPONSE, MAX_SEQ, Frame, Int64, decode_frame, encode_frame
 
 WEBSOCKET_URL = "wss://api.oneme.ru/websocket"
-ORIGIN = "https://web.max.ru"
+ORIGIN = Origin("https://web.max.ru")
 PROTOCOL_ERROR_PREFIX = "proto."
 HIDDEN_PAYLOADS = frozenset({Opcode.GET_CAPTCHA, Opcode.GET_WEB_APP})
 HIDDEN_KEYS = frozenset(
@@ -70,6 +71,7 @@ class Connection:
         self._last_incoming_seq = 0
         self._futures: Dict[int, asyncio.Future[Frame]] = {}
         self._tasks: list[asyncio.Task[None]] = []
+        self._background: Set[asyncio.Task[None]] = set()
         self._last_received = 0.0
         self._active_until = 0.0
         self._closing = False
@@ -150,6 +152,11 @@ class Connection:
         self._seq += 1
         return seq
 
+    def _run(self, coroutine: Coroutine[Any, Any, None]) -> None:
+        task = asyncio.create_task(coroutine)
+        self._background.add(task)
+        task.add_done_callback(self._background.discard)
+
     async def _write(self, frame: Frame) -> None:
         if self._websocket is None or self._closing:
             raise ConnectionClosedError("not connected")
@@ -161,7 +168,7 @@ class Connection:
             raise ConnectionClosedError(str(error)) from error
         if frame.cmd == CMD_REQUEST and frame.seq >= MAX_SEQ:
             logger.info("Request sequence limit reached, reopening the connection")
-            asyncio.create_task(self._fail("sequence limit reached"))
+            self._run(self._fail("sequence limit reached"))
 
     async def send(self, opcode: Opcode, payload: Any = None) -> None:
         await self._write(Frame(CMD_REQUEST, self._next_seq(), int(opcode), payload))
@@ -178,10 +185,10 @@ class Connection:
         finally:
             self._futures.pop(frame.seq, None)
         if response.cmd == CMD_ERROR:
-            error = ServerError.from_payload(response.payload)
-            if error.code.startswith(PROTOCOL_ERROR_PREFIX):
-                asyncio.create_task(self._fail(f"protocol error {error.code}"))
-            raise error
+            server_error = ServerError.from_payload(response.payload)
+            if server_error.code.startswith(PROTOCOL_ERROR_PREFIX):
+                self._run(self._fail(f"protocol error {server_error.code}"))
+            raise server_error
         return response.payload
 
     async def ping(self) -> None:
@@ -227,7 +234,7 @@ class Connection:
                     continue
                 self._last_incoming_seq = frame.seq
                 await self._acknowledge(frame)
-                asyncio.create_task(self._dispatch(frame))
+                self._run(self._dispatch(frame))
         except ConnectionClosed as error:
             reason = f"connection closed: {error}"
         except asyncio.CancelledError:
