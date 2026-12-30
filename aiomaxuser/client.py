@@ -226,6 +226,7 @@ class Client(
     async def _request(self, opcode: Opcode, payload: Any = None, timeout: Optional[float] = None) -> Dict[str, Any]:
         result = await self._connection.request(opcode, payload, timeout)
         return result if isinstance(result, dict) else {}
+
     async def _iter_pages(
         self,
         opcode: Opcode,

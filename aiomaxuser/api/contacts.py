@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Union
 
 from ..enums import Opcode
 from ..transport import Int64
-from ..types import Presence, Profile, User
+from ..types import Organization, Presence, Profile, User
 
 if TYPE_CHECKING:
     from ..client import Client
@@ -97,6 +97,13 @@ class ContactsMixin:
 
     async def show_stories(self: "Client", user_id: int) -> None:
         await self._update_contact(user_id, "SHOW_STORIES")
+
+    async def get_organizations(self: "Client", organization_ids: Iterable[int]) -> List[Organization]:
+        payload = await self._request(
+            Opcode.GET_ORGANIZATIONS,
+            {"organizationIds": [Int64(organization_id) for organization_id in organization_ids]},
+        )
+        return [Organization.parse(data) for data in payload.get("organizations") or []]
 
     async def update_profile(
         self: "Client",

@@ -73,6 +73,7 @@ class ReactionsMixin:
             request["reaction"] = reaction
         payload = await self._request(Opcode.GET_REACTION_USERS, request)
         return [ReactionUser.parse(data) for data in payload.get("reactions") or []]
+
     async def iter_reaction_users(
         self: "Client",
         chat_id: int,

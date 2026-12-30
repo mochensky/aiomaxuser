@@ -48,7 +48,7 @@ from .report import ReportReason
 from .search import ChatMedia, FoundMessage, GlobalSearch, MessageSearch
 from .sticker import AnimatedEmoji, Sticker, StickerSearch, StickerSection, StickerSet
 from .story import StoriesFeed, Story, StoryOwner, StoryViewer
-from .user import BotCommand, Profile, User
+from .user import BotCommand, BotInfo, BotLink, Organization, Profile, User
 
 __all__ = [
     "ALL_CHATS_FOLDER_ID",
@@ -56,6 +56,8 @@ __all__ = [
     "Attachment",
     "AudioAttachment",
     "BotCommand",
+    "BotInfo",
+    "BotLink",
     "Button",
     "Call",
     "CallAttachment",
@@ -84,6 +86,7 @@ __all__ = [
     "MessageLink",
     "MessageSearch",
     "MessageViews",
+    "Organization",
     "PasswordChallenge",
     "PhotoAttachment",
     "PinnedState",

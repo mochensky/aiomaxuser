@@ -5,6 +5,8 @@ from typing import Any, Dict, List, Optional
 
 from ..enums import ProfileOption
 from ._utils import as_dict, as_ids, as_int, as_list, as_optional_int, as_optional_str, as_str
+from .attachments import Attachment
+from .message import Element
 
 BOT_FLAG = 2
 CONTACT_FLAG = 512
@@ -25,6 +27,10 @@ class User:
     options: List[str] = field(default_factory=list)
     flags: int = 0
     status: str = ""
+    country: Optional[str] = None
+    registration_time: Optional[int] = None
+    web_app: Optional[str] = None
+    organization_ids: List[int] = field(default_factory=list)
     raw: Dict[str, Any] = field(default_factory=dict, repr=False)
 
     @property
@@ -62,6 +68,10 @@ class User:
             options=[option for option in as_list(data.get("options")) if isinstance(option, str)],
             flags=as_int(data.get("flags")),
             status=as_str(data.get("status")),
+            country=as_optional_str(data.get("country")),
+            registration_time=as_optional_int(data.get("registrationTime")),
+            web_app=as_optional_str(data.get("webApp")),
+            organization_ids=as_ids(data.get("organizationIds")),
             raw=data,
         )
 
@@ -98,4 +108,55 @@ class BotCommand:
             name=as_str(data.get("name")),
             description=as_str(data.get("description")),
             bot_id=as_int(data.get("botId")),
+        )
+
+
+@dataclass
+class BotInfo:
+    user: User
+    commands: List[BotCommand] = field(default_factory=list)
+    start_text: str = ""
+    start_elements: List[Element] = field(default_factory=list)
+    start_media: Optional[Attachment] = None
+    raw: Dict[str, Any] = field(default_factory=dict, repr=False)
+
+    @classmethod
+    def parse(cls, data: Any) -> "BotInfo":
+        data = as_dict(data)
+        start = as_dict(data.get("startMessage"))
+        text = as_dict(start.get("text"))
+        media = start.get("media")
+        return cls(
+            user=User.parse(data.get("contact")),
+            commands=[BotCommand.parse(command) for command in as_list(data.get("commands"))],
+            start_text=as_str(text.get("text")),
+            start_elements=[Element.parse(element) for element in as_list(text.get("elements"))],
+            start_media=Attachment.parse(media) if isinstance(media, dict) else None,
+            raw=data,
+        )
+
+
+@dataclass
+class BotLink:
+    bot_id: int
+    start_param: Optional[str] = None
+
+
+@dataclass
+class Organization:
+    id: int
+    name: str = ""
+    description: Optional[str] = None
+    icon_url: Optional[str] = None
+    raw: Dict[str, Any] = field(default_factory=dict, repr=False)
+
+    @classmethod
+    def parse(cls, data: Any) -> "Organization":
+        data = as_dict(data)
+        return cls(
+            id=as_int(data.get("id")),
+            name=as_str(data.get("name")),
+            description=as_optional_str(data.get("description")),
+            icon_url=as_optional_str(data.get("iconUrl")),
+            raw=data,
         )

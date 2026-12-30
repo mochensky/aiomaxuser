@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 from ..enums import Opcode
 from ..transport import Int64
-from ..types import BotCommand, Button, KeyboardAttachment, Message
+from ..types import BotCommand, BotInfo, BotLink, Button, KeyboardAttachment, Message
 
 if TYPE_CHECKING:
     from ..client import Client
@@ -34,9 +34,17 @@ class BotsMixin:
         payload = await self._request(Opcode.PRESS_BUTTON, request)
         return Message.parse(payload["message"], chat_id) if isinstance(payload.get("message"), dict) else None
 
+    async def get_bot_info(self: "Client", bot_id: int) -> BotInfo:
+        return BotInfo.parse(await self._request(Opcode.GET_BOT_INFO, {"botId": Int64(bot_id)}))
+
+    async def resolve_bot_link(self: "Client", url: str) -> Optional[BotLink]:
+        payload = await self._request(Opcode.RESOLVE_BOT_LINK, {"url": url})
+        if not payload.get("botId"):
+            return None
+        return BotLink(bot_id=int(payload["botId"]), start_param=payload.get("startParam") or None)
+
     async def get_bot_commands(self: "Client", bot_id: int) -> List[BotCommand]:
-        payload = await self._request(Opcode.GET_BOT_INFO, {"botId": Int64(bot_id)})
-        return [BotCommand.parse(data) for data in payload.get("commands") or []]
+        return (await self.get_bot_info(bot_id)).commands
 
     async def get_chat_bot_commands(self: "Client", chat_id: int) -> List[BotCommand]:
         payload = await self._request(Opcode.GET_BOT_COMMANDS, {"chatId": Int64(chat_id)})

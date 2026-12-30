@@ -71,6 +71,7 @@ class MessagesMixin:
         payload = await self._request(Opcode.GET_MESSAGES, request)
         messages = [Message.parse(data, chat_id, post_id) for data in payload.get("messages") or []]
         return sorted(messages, key=lambda message: (message.time, message.id))
+
     async def iter_history(
         self: "Client",
         chat_id: int,
@@ -133,6 +134,7 @@ class MessagesMixin:
         if not isinstance(stats, dict):
             return {}
         return {int(message_id): MessageViews.parse(data) for message_id, data in stats.items()}
+
     async def get_comment_counts(self: "Client", chat_id: int, post_ids: Iterable[int]) -> Dict[int, int]:
         payload = await self._request(
             Opcode.GET_COMMENTS_INFO,

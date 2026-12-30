@@ -118,6 +118,7 @@ class FileAttachment(Attachment):
     name: str = ""
     size: Optional[int] = None
     token: str = ""
+    preview: Optional[Attachment] = None
 
     def to_request(self) -> Dict[str, Any]:
         request: Dict[str, Any] = {"_type": "FILE", "fileId": Int64(self.file_id)}
@@ -127,6 +128,7 @@ class FileAttachment(Attachment):
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "FileAttachment":
+        preview = data.get("preview")
         return cls(
             type=AttachmentType.FILE,
             raw=data,
@@ -134,6 +136,7 @@ class FileAttachment(Attachment):
             name=as_str(data.get("name")),
             size=as_optional_int(data.get("size")),
             token=as_str(data.get("token")),
+            preview=Attachment.parse(preview) if isinstance(preview, dict) else None,
         )
 
 
@@ -382,6 +385,8 @@ class Button:
     text: str
     url: Optional[str] = None
     payload: Optional[str] = None
+    web_app: Optional[str] = None
+    contact_id: Optional[int] = None
     raw: Dict[str, Any] = field(default_factory=dict, repr=False)
 
     @classmethod
@@ -392,6 +397,8 @@ class Button:
             text=as_str(data.get("text")),
             url=as_optional_str(data.get("url")),
             payload=as_optional_str(data.get("payload")),
+            web_app=as_optional_str(data.get("webApp")),
+            contact_id=as_optional_int(data.get("contactId")),
             raw=data,
         )
 

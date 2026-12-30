@@ -48,7 +48,10 @@ class Element:
         if self.type == ElementType.LINK:
             element["attributes"] = {"url": self.url or ""}
         elif self.attributes:
-            element["attributes"] = self.attributes
+            element["attributes"] = {
+                key: Int64(value) if key == "animojiSetIdInt" and isinstance(value, int) else value
+                for key, value in self.attributes.items()
+            }
         element["from"] = self.start
         element["length"] = self.length
         return element

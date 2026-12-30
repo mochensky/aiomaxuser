@@ -241,6 +241,7 @@ class ChatsMixin:
     async def get_common_chats(self: "Client", user_id: int, limit: int = 50) -> List[Chat]:
         payload = await self._request(Opcode.GET_COMMON_CHATS, {"userIds": [Int64(user_id)], "count": limit})
         return [Chat.parse(data) for data in payload.get("commonChats") or []]
+
     async def iter_common_chats(self: "Client", user_id: int, *, page_size: int = 50) -> AsyncIterator[Chat]:
         request = {"userIds": [Int64(user_id)], "count": page_size}
         async for data in self._iter_pages(Opcode.GET_COMMON_CHATS, request, "commonChats"):
