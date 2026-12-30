@@ -10,7 +10,12 @@ async def main(chat_id: int, limit: int) -> None:
     config = Config(token=os.environ["MAX_TOKEN"], device_id=os.environ["MAX_DEVICE_ID"], ghost_mode=True)
 
     async with Client(config) as client:
-        messages = await client.get_history(chat_id, limit=limit)
+        messages = []
+        async for message in client.iter_history(chat_id):
+            messages.append(message)
+            if len(messages) == limit:
+                break
+        messages.reverse()
         users = {user.id: user.full_name for user in await client.get_users({m.sender_id for m in messages})}
         export = [
             {

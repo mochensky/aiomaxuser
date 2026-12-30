@@ -20,7 +20,7 @@ class SearchMixin:
     ) -> MessageSearch:
         request: Dict[str, Any] = {"chatId": Int64(chat_id), "query": query, "count": limit}
         if marker is not None:
-            request["marker"] = marker
+            request["marker"] = Int64(marker)
         payload = await self._request(Opcode.SEARCH_IN_CHAT, request)
         return MessageSearch(
             results=[FoundMessage.parse(data, chat_id) for data in payload.get("result") or []],

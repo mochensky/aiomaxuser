@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional
+from typing import TYPE_CHECKING, Any, AsyncIterator, Dict, Iterable, List, Optional
 
 from ..enums import Opcode
 from ..transport import Int64
@@ -73,3 +73,17 @@ class ReactionsMixin:
             request["reaction"] = reaction
         payload = await self._request(Opcode.GET_REACTION_USERS, request)
         return [ReactionUser.parse(data) for data in payload.get("reactions") or []]
+    async def iter_reaction_users(
+        self: "Client",
+        chat_id: int,
+        message_id: int,
+        *,
+        reaction: Optional[str] = None,
+        page_size: int = 100,
+    ) -> AsyncIterator[ReactionUser]:
+        request: Dict[str, Any] = {"chatId": Int64(chat_id), "messageId": Int64(message_id), "count": page_size}
+        if reaction:
+            request["reaction"] = reaction
+        async for data in self._iter_pages(Opcode.GET_REACTION_USERS, request, "reactions", int64_marker=True):
+            yield ReactionUser.parse(data)
+

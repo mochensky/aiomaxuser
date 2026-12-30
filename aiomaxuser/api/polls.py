@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Iterable, List, Optional, Sequence
+from typing import TYPE_CHECKING, Any, AsyncIterator, Iterable, List, Optional, Sequence
 
 from ..enums import AttachmentType, Opcode, PollSettings
 from ..transport import Int64
@@ -75,6 +75,25 @@ class PollsMixin:
             },
         )
         return [PollVoter.parse(data) for data in payload.get("voters") or []]
+
+    async def iter_poll_voters(
+        self: "Client",
+        chat_id: int,
+        message_id: int,
+        poll_id: int,
+        answer_id: int,
+        *,
+        page_size: int = 30,
+    ) -> AsyncIterator[PollVoter]:
+        request = {
+            "chatId": Int64(chat_id),
+            "messageId": Int64(message_id),
+            "pollId": Int64(poll_id),
+            "answerId": answer_id,
+            "count": page_size,
+        }
+        async for data in self._iter_pages(Opcode.GET_POLL_VOTERS, request, "voters"):
+            yield PollVoter.parse(data)
 
     async def close_poll(self: "Client", chat_id: int, message_id: int, poll: PollAttachment) -> Message:
         request = {**poll.to_request(), "settings": int(poll.settings | PollSettings.CLOSED)}

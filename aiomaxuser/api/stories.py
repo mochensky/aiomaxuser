@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Union
+from typing import TYPE_CHECKING, Any, AsyncIterator, Dict, Iterable, List, Optional, Union
 
 from ..enums import ChatType, Opcode
 from ..transport import Int64
@@ -41,6 +41,11 @@ class StoriesMixin:
             {"owner": await self._story_owner(owner_id), "marker": marker, "count": limit},
         )
         return [Story.parse(data) for data in payload.get("stories") or []]
+    async def iter_stories(self: "Client", owner_id: int, *, page_size: int = 15) -> AsyncIterator[Story]:
+        request = {"owner": await self._story_owner(owner_id), "marker": 0, "count": page_size}
+        async for data in self._iter_pages(Opcode.GET_STORIES, request, "stories"):
+            yield Story.parse(data)
+
 
     async def upload_story_photo(self: "Client", file: "FileInput", name: Optional[str] = None) -> PhotoAttachment:
         return await self._upload_photo(file, name, type=PHOTO_UPLOAD_STORY)

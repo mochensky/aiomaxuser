@@ -62,21 +62,6 @@ class GroupsMixin:
     async def transfer_ownership(self: "Client", chat_id: int, user_id: int) -> Chat:
         return await self._update_chat(chat_id, changeOwnerId=Int64(user_id))
 
-    async def _get_members_page(
-        self: "Client",
-        chat_id: int,
-        limit: int,
-        marker: Any,
-        member_type: MemberType,
-        query: Optional[str],
-    ) -> Dict[str, Any]:
-        request: Dict[str, Any] = {"chatId": Int64(chat_id), "type": MemberType(member_type).value, "count": limit}
-        if marker is not None:
-            request["marker"] = Int64(marker)
-        if query:
-            request["query"] = query
-        return await self._request(Opcode.GET_MEMBERS, request)
-
     async def get_members(
         self: "Client",
         chat_id: int,
@@ -86,7 +71,12 @@ class GroupsMixin:
         member_type: MemberType = MemberType.MEMBER,
         query: Optional[str] = None,
     ) -> List[ChatMember]:
-        payload = await self._get_members_page(chat_id, limit, marker, member_type, query)
+        request: Dict[str, Any] = {"chatId": Int64(chat_id), "type": MemberType(member_type).value, "count": limit}
+        if marker is not None:
+            request["marker"] = Int64(marker)
+        if query:
+            request["query"] = query
+        payload = await self._request(Opcode.GET_MEMBERS, request)
         return [ChatMember.parse(data) for data in payload.get("members") or []]
 
     async def iter_members(
@@ -97,16 +87,11 @@ class GroupsMixin:
         query: Optional[str] = None,
         page_size: int = 100,
     ) -> AsyncIterator[ChatMember]:
-        marker = None
-        while True:
-            payload = await self._get_members_page(chat_id, page_size, marker, member_type, query)
-            members = payload.get("members") or []
-            for data in members:
-                yield ChatMember.parse(data)
-            next_marker = payload.get("marker")
-            if not members or not next_marker or next_marker == marker:
-                return
-            marker = next_marker
+        request: Dict[str, Any] = {"chatId": Int64(chat_id), "type": MemberType(member_type).value, "count": page_size}
+        if query:
+            request["query"] = query
+        async for data in self._iter_pages(Opcode.GET_MEMBERS, request, "members", int64_marker=True):
+            yield ChatMember.parse(data)
 
     async def _update_members(
         self: "Client",

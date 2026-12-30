@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import time
 from datetime import datetime
-from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Sequence, Union
+from typing import TYPE_CHECKING, Any, AsyncIterator, Dict, Iterable, List, Optional, Sequence, Set, Union
 
 from ..enums import AttachmentType, Opcode
 from ..errors import InvalidResponseError
@@ -62,6 +62,24 @@ class MessagesMixin:
         payload = await self._request(Opcode.GET_MESSAGES, request)
         messages = [Message.parse(data, chat_id, post_id) for data in payload.get("messages") or []]
         return sorted(messages, key=lambda message: (message.time, message.id))
+    async def iter_history(
+        self: "Client",
+        chat_id: int,
+        before: Optional[int] = None,
+        *,
+        post_id: Optional[int] = None,
+        page_size: int = 100,
+    ) -> AsyncIterator[Message]:
+        previous_ids: Set[int] = set()
+        while True:
+            page = await self.get_history(chat_id, page_size, before, post_id=post_id)
+            messages = [message for message in page if message.id not in previous_ids]
+            if not messages:
+                return
+            for message in reversed(messages):
+                yield message
+            before = messages[0].time
+            previous_ids = {message.id for message in page}
 
     async def get_scheduled_messages(self: "Client", chat_id: int, limit: int = 100) -> List[Message]:
         payload = await self._request(

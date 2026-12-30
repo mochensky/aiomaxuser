@@ -5,7 +5,7 @@ import inspect
 import logging
 import time
 from collections import defaultdict
-from typing import Any, Callable, Dict, List, Optional, TypeVar
+from typing import Any, AsyncIterator, Callable, Dict, List, Optional, TypeVar
 
 from .api import (
     BotsMixin,
@@ -28,7 +28,7 @@ from .config import Config
 from .enums import Opcode
 from .errors import ConnectionClosedError, SessionExpiredError
 from .events import EventsMixin
-from .transport import Connection, Frame
+from .transport import Connection, Frame, Int64
 from .types import Chat, Profile, User
 from .versions import update_app_version
 
@@ -223,6 +223,25 @@ class Client(
     async def _request(self, opcode: Opcode, payload: Any = None, timeout: Optional[float] = None) -> Dict[str, Any]:
         result = await self._connection.request(opcode, payload, timeout)
         return result if isinstance(result, dict) else {}
+    async def _iter_pages(
+        self,
+        opcode: Opcode,
+        request: Dict[str, Any],
+        key: str,
+        *,
+        int64_marker: bool = False,
+    ) -> AsyncIterator[Any]:
+        marker = None
+        while True:
+            payload = await self._request(opcode, request)
+            items = payload.get(key) or []
+            for item in items:
+                yield item
+            next_marker = payload.get("marker")
+            if not items or not next_marker or next_marker == marker:
+                return
+            marker = next_marker
+            request = {**request, "marker": Int64(marker) if int64_marker else marker}
 
     async def _send(self, opcode: Opcode, payload: Any = None) -> None:
         await self._connection.send(opcode, payload)
