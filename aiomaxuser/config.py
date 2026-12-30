@@ -41,10 +41,10 @@ class UserAgent:
 
 @dataclass
 class Config:
-    token: str
-    device_id: str
+    token: str = field(repr=False)
+    device_id: str = field(repr=False)
     user_agent: UserAgent = field(default_factory=UserAgent)
-    proxy: Optional[str] = None
+    proxy: Optional[str] = field(default=None, repr=False)
     ghost_mode: bool = False
     auto_update_version: bool = True
     auto_reconnect: bool = True

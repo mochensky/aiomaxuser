@@ -16,7 +16,7 @@ from .protocol import CMD_ERROR, CMD_REQUEST, CMD_RESPONSE, MAX_SEQ, Frame, Int6
 WEBSOCKET_URL = "wss://api.oneme.ru/websocket"
 ORIGIN = "https://web.max.ru"
 PROTOCOL_ERROR_PREFIX = "proto."
-HIDDEN_PAYLOADS = frozenset({Opcode.GET_CAPTCHA})
+HIDDEN_PAYLOADS = frozenset({Opcode.GET_CAPTCHA, Opcode.GET_WEB_APP})
 HIDDEN_KEYS = frozenset(
     {
         "token",
@@ -31,6 +31,9 @@ HIDDEN_KEYS = frozenset(
         "identifier",
         "email",
         "hint",
+        "credential",
+        "sdpoffer",
+        "vcp",
     }
 )
 
