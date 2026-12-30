@@ -92,6 +92,12 @@ class ContactsMixin:
     async def unblock_user(self: "Client", user_id: int) -> None:
         await self._update_contact(user_id, "UNBLOCK")
 
+    async def hide_stories(self: "Client", user_id: int) -> None:
+        await self._update_contact(user_id, "HIDE_STORIES")
+
+    async def show_stories(self: "Client", user_id: int) -> None:
+        await self._update_contact(user_id, "SHOW_STORIES")
+
     async def update_profile(
         self: "Client",
         first_name: Optional[str] = None,
